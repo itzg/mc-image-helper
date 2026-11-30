@@ -159,6 +159,18 @@ public class ModrinthApiClient implements AutoCloseable {
                                                @Nullable Loader loader, String gameVersion,
                                                VersionTypePref defaultVersionType) {
 
+        if (projectRef.hasVersionPattern()) {
+            // newest matching version of the requested type, versions are listed newest first
+            return getVersionsForProject(project.getId(), loader, gameVersion)
+                .mapNotNull(versions -> pickVersion(project,
+                    versions.stream()
+                        .filter(version -> projectRef.matchesVersionName(version.getVersionNumber())
+                            || projectRef.matchesVersionName(version.getName())
+                        )
+                        .collect(Collectors.toList()),
+                    defaultVersionType
+                ));
+        }
         if (projectRef.hasVersionName()) {
             return getVersionsForProject(project.getId(), loader, gameVersion)
                 .flatMap(versions ->
@@ -195,8 +207,8 @@ public class ModrinthApiClient implements AutoCloseable {
                 .sorted(Comparator.comparing(Version::getDatePublished))
                 .filter(v -> v.getVersionType().sufficientFor(allowedVersionType))
                 .filter(v -> projectRef.getVersionNumber() == null
-                    || projectRef.getVersionNumber().equals(v.getVersionNumber())
-                    || projectRef.getVersionNumber().equals(v.getName()))
+                    || projectRef.matchesVersionName(v.getVersionNumber())
+                    || projectRef.matchesVersionName(v.getName()))
                 .flatMap(v -> v.getGameVersions().stream())
                 .distinct()
                 .collect(Collectors.toList())

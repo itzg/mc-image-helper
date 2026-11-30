@@ -150,6 +150,54 @@ class ModrinthApiClientTest {
         }
 
         @Test
+        void versionPattern(WireMockRuntimeInfo wmInfo) {
+            // listed newest first, like the Modrinth API does
+            stubFor(get(urlPathMatching("/v2/project/(AANobbMI|some-pack)/version"))
+                .willReturn(aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("["
+                        + version("id200000", "2.0.0", "release") + ","
+                        + version("id130000", "1.3.0", "beta") + ","
+                        + version("id120000", "1.2.0", "release") + ","
+                        + version("id110000", "1.1.0", "release")
+                        + "]")
+                )
+            );
+
+            try (ModrinthApiClient client = new ModrinthApiClient(wmInfo.getHttpBaseUrl(), "modrinth",
+                Options.builder().build()
+            )) {
+                final Version release = client.resolveProjectVersion(project("AANobbMI", "some-pack"),
+                        new ProjectRef("some-pack", "1.*"),
+                        null, null, VersionTypePref.of(VersionType.release)
+                    )
+                    .block();
+                assertThat(release).isNotNull();
+                assertThat(release.getVersionNumber()).isEqualTo("1.2.0");
+
+                final Version beta = client.resolveProjectVersion(project("AANobbMI", "some-pack"),
+                        new ProjectRef("some-pack", "1.*"),
+                        null, null, VersionTypePref.of(VersionType.beta)
+                    )
+                    .block();
+                assertThat(beta).isNotNull();
+                assertThat(beta.getVersionNumber()).isEqualTo("1.3.0");
+
+                final Version none = client.resolveProjectVersion(project("AANobbMI", "some-pack"),
+                        new ProjectRef("some-pack", "3.*"),
+                        null, null, VersionTypePref.of(VersionType.release)
+                    )
+                    .block();
+                assertThat(none).isNull();
+            }
+        }
+
+        private String version(String id, String versionNumber, String versionType) {
+            return String.format("{\"id\": \"%s\", \"name\": \"Some Pack %s\", \"version_number\": \"%s\","
+                + " \"version_type\": \"%s\", \"files\": []}", id, versionNumber, versionNumber, versionType);
+        }
+
+        @Test
         void noFiles(WireMockRuntimeInfo wmInfo) {
             stubFor(get(urlPathMatching("/v2/project/(3wmN97b8|multiverse-core)/version"))
                 .withQueryParam("loaders", equalTo("[\"fabric\"]"))
