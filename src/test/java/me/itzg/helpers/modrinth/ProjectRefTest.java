@@ -27,6 +27,30 @@ public class ProjectRefTest {
     }
 
     @Test
+    void versionPattern() {
+        projectRefUT = new ProjectRef(this.expectedSlug, "1.*");
+        assertThat(projectRefUT.hasVersionName()).isTrue();
+        assertThat(projectRefUT.hasVersionPattern()).isTrue();
+        assertThat(projectRefUT.matchesVersionName("1.0")).isTrue();
+        assertThat(projectRefUT.matchesVersionName("1.12.3")).isTrue();
+        assertThat(projectRefUT.matchesVersionName("2.0")).isFalse();
+        assertThat(projectRefUT.matchesVersionName("11.0")).isFalse();
+        assertThat(projectRefUT.matchesVersionName(null)).isFalse();
+
+        projectRefUT = new ProjectRef(this.expectedSlug, "v*-fabric");
+        assertThat(projectRefUT.matchesVersionName("v2.1-fabric")).isTrue();
+        assertThat(projectRefUT.matchesVersionName("v2.1-forge")).isFalse();
+    }
+
+    @Test
+    void versionWithoutPatternMatchesExactly() {
+        projectRefUT = new ProjectRef(this.expectedSlug, "1.2.0");
+        assertThat(projectRefUT.hasVersionPattern()).isFalse();
+        assertThat(projectRefUT.matchesVersionName("1.2.0")).isTrue();
+        assertThat(projectRefUT.matchesVersionName("1.2.0.1")).isFalse();
+    }
+
+    @Test
     void testProjectRefHasVersionTypeWhenVersionIsType() {
         projectRefUT = new ProjectRef(this.expectedSlug, "release");
         assertThat(projectRefUT.getVersionType())

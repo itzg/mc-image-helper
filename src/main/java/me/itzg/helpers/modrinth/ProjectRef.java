@@ -216,6 +216,31 @@ public class ProjectRef {
         return versionNumber != null;
     }
 
+    /**
+     * @return true if the requested version name/number contains a {@code *} wildcard, such as {@code 1.*}
+     */
+    public boolean hasVersionPattern() {
+        return versionNumber != null && versionNumber.contains("*");
+    }
+
+    /**
+     * @param candidate a version number or name of a project version
+     * @return true if the candidate is the requested version name/number, where {@code *} matches
+     * any sequence of characters
+     */
+    public boolean matchesVersionName(@Nullable String candidate) {
+        if (versionNumber == null || candidate == null) {
+            return false;
+        }
+        if (!hasVersionPattern()) {
+            return versionNumber.equals(candidate);
+        }
+        final String regex = Arrays.stream(versionNumber.split("\\*", -1))
+            .map(part -> part.isEmpty() ? "" : Pattern.quote(part))
+            .collect(Collectors.joining(".*"));
+        return Pattern.matches(regex, candidate);
+    }
+
     public boolean hasVersionType() {
         return versionType != null;
     }
