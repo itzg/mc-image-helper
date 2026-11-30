@@ -1,6 +1,7 @@
 package me.itzg.helpers.modrinth;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -21,6 +22,7 @@ import me.itzg.helpers.errors.InvalidParameterException;
 import me.itzg.helpers.fabric.FabricLauncherInstaller;
 import me.itzg.helpers.files.AntPathMatcher;
 import me.itzg.helpers.files.IoStreams;
+import me.itzg.helpers.files.archive.ArchiveUtils;
 import me.itzg.helpers.forge.ForgeInstallerResolver;
 import me.itzg.helpers.forge.ForgeLikeInstaller;
 import me.itzg.helpers.forge.ForgeUrlArgs;
@@ -150,6 +152,7 @@ public class ModrinthPackInstaller {
     }
 
     private Flux<Path> processModFiles(ModpackIndex modpackIndex) {
+        final Path extractionRoot = outputDirectory.toAbsolutePath().normalize();
         return Flux.fromStream(
             modpackIndex.getFiles().stream()
                 .filter(fileInclusionCalculator::includeModFile)
@@ -157,6 +160,8 @@ public class ModrinthPackInstaller {
             .publishOn(Schedulers.boundedElastic())
             .flatMap(modpackFile -> {
                 final String modpackFilePath = FileInclusionCalculator.sanitizeModFilePath(modpackFile.getPath());
+
+                validateOutputPath(extractionRoot, modpackFilePath);
 
                 final Path outFilePath =
                     this.outputDirectory.resolve(modpackFilePath);
@@ -177,6 +182,7 @@ public class ModrinthPackInstaller {
 
     @SuppressWarnings("SameParameterValue")
     private Stream<Path> extractOverrides(String... overridesDirs) {
+        final Path extractionRoot = outputDirectory.toAbsolutePath().normalize();
         try (ZipFile zipFileReader = new ZipFile(zipFile.toFile())) {
             return Stream.of(overridesDirs)
                 .flatMap(dir -> {
@@ -192,13 +198,14 @@ public class ModrinthPackInstaller {
                                 return null;
                             }
 
+                            validateOutputPath(extractionRoot, subpath);
                             final Path outFile = outputDirectory.resolve(subpath);
 
-                            try {
+                            try (InputStream input = zipFileReader.getInputStream(entry)) {
                                 Files.createDirectories(outFile.getParent());
 
                                 log.trace("Copying from overrides: {}", subpath);
-                                Files.copy(zipFileReader.getInputStream(entry), outFile, StandardCopyOption.REPLACE_EXISTING);
+                                Files.copy(input, outFile, StandardCopyOption.REPLACE_EXISTING);
 
                                 return outFile;
                             } catch (IOException e) {
@@ -214,6 +221,12 @@ public class ModrinthPackInstaller {
                 .stream();
         } catch (IOException e) {
             throw new GenericException("Failed to extract overrides", e);
+        }
+    }
+
+    private void validateOutputPath(Path extractionRoot, String entryName) {
+        if (ArchiveUtils.isUnsafeEntry(extractionRoot, entryName)) {
+            throw new InvalidParameterException("Modpack entry escapes output directory: " + entryName);
         }
     }
 
