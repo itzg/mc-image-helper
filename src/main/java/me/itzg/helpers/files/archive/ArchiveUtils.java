@@ -1,12 +1,10 @@
 package me.itzg.helpers.files.archive;
 
 import java.io.IOException;
-
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-
 import me.itzg.helpers.errors.InvalidParameterException;
 import org.apache.commons.compress.archivers.ArchiveException;
 
@@ -34,7 +32,7 @@ public class ArchiveUtils {
      * @param entryName path stored in the archive entry
      * @return {@code true} if the resolved path is outside the root
      */
-    static boolean isUnsafeEntry(Path extractionRoot, String entryName) {
+    public static boolean isUnsafeEntry(Path extractionRoot, String entryName) {
         return !extractionRoot.resolve(entryName).normalize().startsWith(extractionRoot);
     }
 

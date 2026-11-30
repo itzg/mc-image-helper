@@ -2,10 +2,12 @@ package me.itzg.helpers.modrinth;
 
 import static me.itzg.helpers.modrinth.ModrinthTestHelpers.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -15,6 +17,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import me.itzg.helpers.errors.InvalidParameterException;
 import me.itzg.helpers.http.Fetch;
 import me.itzg.helpers.http.SharedFetch;
 import me.itzg.helpers.http.SharedFetch.Options;
@@ -323,6 +329,66 @@ public class ModrinthPackInstallerTest {
                 .prepare(Mockito.any(), Mockito.eq("1.20.1"), Mockito.eq("111"));
         }
 
+    }
+
+    @ParameterizedTest
+    @MethodSource("unsafeOverrideEntries")
+    void rejectsUnsafeOverrideEntries(String overrideDir, String relativePath, @TempDir Path tempDir)
+        throws IOException {
+        Path outside = tempDir.resolve("outside.txt");
+        String subpath = relativePath.equals("absolute") ? outside.toString() : relativePath;
+        Path modpackPath = tempDir.resolve("test.mrpack");
+        byte[] basicPack = createModrinthPack(createBasicModpackIndex(DependencyId.forge, "111"));
+        try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(basicPack));
+             ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(modpackPath))) {
+            ZipEntry entry;
+            while ((entry = input.getNextEntry()) != null) {
+                output.putNextEntry(new ZipEntry(entry.getName()));
+                input.transferTo(output);
+                output.closeEntry();
+            }
+            output.putNextEntry(new ZipEntry(overrideDir + "/" + subpath));
+            output.write("malicious".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.closeEntry();
+        }
+
+        ModrinthPackInstaller installer = new ModrinthPackInstaller(
+            null, null, modpackPath, tempDir.resolve("output"), tempDir.resolve("results"),
+            false, FileInclusionCalculator.empty());
+
+        assertThatThrownBy(() -> installer.processModpack(null).block())
+            .isInstanceOf(InvalidParameterException.class)
+            .hasMessageContaining("Modpack entry escapes output directory");
+        assertThat(outside).doesNotExist();
+    }
+
+    static Stream<Arguments> unsafeOverrideEntries() {
+        return Stream.of(
+            Arguments.arguments("overrides", "../outside.txt"),
+            Arguments.arguments("overrides", "nested/../../outside.txt"),
+            Arguments.arguments("server-overrides", "../outside.txt"),
+            Arguments.arguments("server-overrides", "absolute")
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"../outside.txt", "nested/../../outside.txt", "..\\outside.txt", "absolute"})
+    void rejectsUnsafeDownloadedFilePaths(String path, @TempDir Path tempDir) throws IOException {
+        Path outside = tempDir.resolve("outside.txt");
+        String filePath = path.equals("absolute") ? outside.toString() : path;
+        ModpackIndex index = createBasicModpackIndex(DependencyId.forge, "111");
+        index.getFiles().add(new ModpackFile().setPath(filePath));
+        Path modpackPath = tempDir.resolve("test.mrpack");
+        Files.write(modpackPath, createModrinthPack(index));
+
+        ModrinthPackInstaller installer = new ModrinthPackInstaller(
+            null, null, modpackPath, tempDir.resolve("output"), tempDir.resolve("results"),
+            false, FileInclusionCalculator.empty());
+
+        assertThatThrownBy(() -> installer.processModpack(null).block())
+            .isInstanceOf(InvalidParameterException.class)
+            .hasMessageContaining("Modpack entry escapes output directory");
+        assertThat(outside).doesNotExist();
     }
 
     @ParameterizedTest
