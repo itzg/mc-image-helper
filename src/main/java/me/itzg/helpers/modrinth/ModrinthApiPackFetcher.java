@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import me.itzg.helpers.errors.InvalidParameterException;
 import me.itzg.helpers.files.Manifests;
 import me.itzg.helpers.http.FailedRequestException;
+import me.itzg.helpers.modrinth.model.ProjectType;
 import me.itzg.helpers.modrinth.model.Version;
 import org.jetbrains.annotations.Nullable;
 import reactor.core.publisher.Mono;
@@ -50,8 +51,14 @@ public class ModrinthApiPackFetcher implements ModrinthPackFetcher {
                         "Unable to locate requested project given " +
                             this.modpackProjectRef.getIdOrSlug(), throwable)
             )
-            .flatMap(project ->
-                apiClient.resolveProjectVersion(
+            .flatMap(project -> {
+                if (project.getProjectType() != ProjectType.modpack) {
+                    return Mono.error(new InvalidParameterException(
+                        String.format("Requested project '%s' is not a modpack, but has type %s",
+                            project.getTitle(), project.getProjectType()
+                        )));
+                }
+                return apiClient.resolveProjectVersion(
                         project, modpackProjectRef, modLoaderType,
                         gameVersion, defaultVersionType
                     )
@@ -66,8 +73,8 @@ public class ModrinthApiPackFetcher implements ModrinthPackFetcher {
                             .map(mrPackFile -> new FetchedPack(
                                 mrPackFile, project.getSlug(), version.getId(), version.getVersionNumber()
                             ))
-                    )
-            );
+                    );
+            });
     }
 
     private boolean needsInstall(
