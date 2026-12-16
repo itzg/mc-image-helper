@@ -19,6 +19,7 @@ import java.util.zip.ZipOutputStream;
 import me.itzg.helpers.modrinth.model.DependencyId;
 import me.itzg.helpers.modrinth.model.ModpackIndex;
 import me.itzg.helpers.modrinth.model.Project;
+import me.itzg.helpers.modrinth.model.ProjectType;
 import me.itzg.helpers.modrinth.model.Version;
 import me.itzg.helpers.modrinth.model.VersionFile;
 
@@ -43,7 +44,8 @@ class ModrinthTestHelpers {
             new Project()
                 .setSlug(projectName)
                 .setId(projectId)
-                .setTitle("Test"));
+                .setTitle("Test")
+                .setProjectType(ProjectType.modpack));
 
         projectVersion.getFiles().add(new VersionFile()
             .setPrimary(true)
