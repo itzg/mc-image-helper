@@ -36,6 +36,13 @@ public class DownloadAssetCommand implements Callable<Integer> {
     @Option(names = "--output-directory", defaultValue = ".")
     Path outputDirectory;
 
+    // fallbackValue=true so `--skip-existing` stays true; picocli otherwise inverts negatable flags whose default is true
+    @Option(names = "--skip-existing", negatable = true, defaultValue = "true", fallbackValue = "true",
+        description = "Keep an existing file with the asset's name instead of downloading it again"
+            + "%nDefault: ${DEFAULT-VALUE}. Use --no-skip-existing when the asset name is the same in every release"
+    )
+    boolean skipExisting;
+
     @ParentCommand
     GithubCommands parent;
 
@@ -58,7 +65,7 @@ public class DownloadAssetCommand implements Callable<Integer> {
         try (SharedFetch sharedFetch = Fetch.sharedFetch("github download-asset", sharedFetchArgs.options())) {
 
             final GithubClient client = new GithubClient(sharedFetch, parent.getApiBaseUrl(), parent.getToken());
-            final Path result = client.downloadAsset(organization, repo, releaseTag, namePattern, outputDirectory)
+            final Path result = client.downloadAsset(organization, repo, releaseTag, namePattern, outputDirectory, skipExisting)
                 .block();
 
             if (result == null) {
