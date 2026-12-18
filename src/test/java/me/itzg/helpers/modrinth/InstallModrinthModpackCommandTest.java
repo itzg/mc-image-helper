@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.Collections;
 import me.itzg.helpers.errors.ExitCodeMapper;
 import me.itzg.helpers.files.Manifests;
+import me.itzg.helpers.http.PathOrUri;
 import me.itzg.helpers.http.SharedFetch;
 import me.itzg.helpers.modrinth.ModrinthPackInstaller.ModloaderPreparer;
 import me.itzg.helpers.modrinth.model.DependencyId;
@@ -308,6 +309,46 @@ public class InstallModrinthModpackCommandTest {
 
         Mockito.verify(mockPreparer, Mockito.times(1))
             .prepare(Mockito.any(), Mockito.eq(MINECRAFT_VERSION), Mockito.eq("111"));
+    }
+
+    @Test
+    void combinesPerPackOverridesExclusionsWithOption(
+        WireMockRuntimeInfo wm, @TempDir Path tempDir
+    ) throws IOException {
+        final Path src = Files.createDirectories(tempDir.resolve("src"));
+        final Path modsSrc = Files.createDirectories(src.resolve("mods"));
+        final Path configSrc = Files.createDirectories(src.resolve("config"));
+        final Path clientMod = Files.write(modsSrc.resolve("client-mod-1.0.jar"), new byte[]{1});
+        final Path serverMod = Files.write(modsSrc.resolve("server-mod-1.0.jar"), new byte[]{2});
+        final Path optionExcluded = Files.write(configSrc.resolve("drop.txt"), new byte[]{3});
+
+        stubModrinthModpackApi(
+            wm, projectName, projectId, projectVersion,
+            createModrinthPack(createBasicModpackIndex(DependencyId.forge, "111"), "overrides", src,
+                clientMod, serverMod, optionExcluded
+            )
+        );
+
+        final Path excludeIncludesFile = Files.writeString(tempDir.resolve("exclude-include.json"), """
+            {"modpacks": {
+              "%s": {"overridesExclusions": ["mods/client-mod-*.jar"]},
+              "other-pack": {"overridesExclusions": ["mods/server-mod-*.jar"]}
+            }}
+            """.formatted(projectName));
+
+        final Path outputDir = Files.createDirectories(tempDir.resolve("data"));
+        final InstallModrinthModpackCommand commandUT =
+            createInstallModrinthModpackCommand(wm.getHttpBaseUrl(), outputDir,
+                projectName, projectVersionId, ModpackLoader.forge, Mockito.mock(ModloaderPreparer.class)
+            );
+        commandUT.defaultExcludeIncludes = PathOrUri.path(excludeIncludesFile);
+        commandUT.setOverridesExclusions(Collections.singletonList("config/drop.txt"));
+
+        assertThat(commandUT.call()).isEqualTo(ExitCode.OK);
+
+        assertThat(outputDir.resolve("mods/client-mod-1.0.jar")).doesNotExist();
+        assertThat(outputDir.resolve("config/drop.txt")).doesNotExist();
+        assertThat(outputDir.resolve("mods/server-mod-1.0.jar")).exists();
     }
 
     @Test
