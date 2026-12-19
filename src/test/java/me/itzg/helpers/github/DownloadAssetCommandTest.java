@@ -10,6 +10,8 @@ import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemp
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -122,6 +124,71 @@ class DownloadAssetCommandTest {
         assertThat(tempDir.resolve(filename))
             .exists()
             .content().isEqualTo(fileContent);
+    }
+
+    @Test
+    void keepsExistingFileByDefault(@TempDir Path tempDir, WireMockRuntimeInfo wmInfo) throws IOException {
+        final String filename = randomStringUtils.nextAlphabetic(10) + ".jar";
+        stubLatestReleaseAsset(filename, "new content");
+        Files.writeString(tempDir.resolve(filename), "old content");
+
+        final int exitCode = new CommandLine(new GithubCommands())
+            .execute(
+                "--api-base-url", wmInfo.getHttpBaseUrl(),
+                "download-asset",
+                "--name-pattern", "app-.+?(?<!-sources)\\.jar",
+                "--output-directory", tempDir.toString(),
+                "org/repo"
+            );
+
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(tempDir.resolve(filename))
+            .content().isEqualTo("old content");
+    }
+
+    @Test
+    void replacesExistingFileWithNoSkipExisting(@TempDir Path tempDir, WireMockRuntimeInfo wmInfo) throws IOException {
+        final String filename = randomStringUtils.nextAlphabetic(10) + ".jar";
+        stubLatestReleaseAsset(filename, "new content");
+        Files.writeString(tempDir.resolve(filename), "old content");
+
+        final int exitCode = new CommandLine(new GithubCommands())
+            .execute(
+                "--api-base-url", wmInfo.getHttpBaseUrl(),
+                "download-asset",
+                "--no-skip-existing",
+                "--name-pattern", "app-.+?(?<!-sources)\\.jar",
+                "--output-directory", tempDir.toString(),
+                "org/repo"
+            );
+
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(tempDir.resolve(filename))
+            .content().isEqualTo("new content");
+    }
+
+    private static void stubLatestReleaseAsset(String filename, String fileContent) {
+        stubFor(get("/repos/org/repo/releases/latest")
+            .willReturn(ok()
+                .withHeader("Content-Type", "application/json")
+                .withBodyFile("github/release-with-sources-jar.json")
+                .withTransformers("response-template")
+                .withTransformerParameter("filename", filename)
+            )
+        );
+        stubFor(head(urlPathEqualTo("/download/" + filename))
+            .willReturn(
+                ok()
+                    .withHeader("Content-Disposition", String.format("attachment; filename=\"%s\"", filename))
+            )
+        );
+        stubFor(get("/download/" + filename)
+            .willReturn(
+                ok()
+                    .withHeader("Content-Disposition", String.format("attachment; filename=\"%s\"", filename))
+                    .withBody(fileContent)
+            )
+        );
     }
 
     @Test

@@ -354,8 +354,9 @@ Download an artifact from a successful GitHub Actions workflow
 ### github download-asset
 
 ```
-Usage: mc-image-helper github download-asset [--name-pattern=<namePattern>] [--output-directory=<outputDirectory>]
-                                             [--release-tag=<releaseTag>] [[--use-http2] [--wiretap]] org/repo
+Usage: mc-image-helper github download-asset [--[no-]skip-existing] [--name-pattern=<namePattern>]
+                                             [--output-directory=<outputDirectory>] [--release-tag=<releaseTag>]
+                                             [[--use-http2] [--wiretap]] org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
       org/repo
       --name-pattern=<namePattern>
@@ -363,20 +364,23 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                    The release tag to download from, otherwise the latest release
-      --use-http2   Whether to use HTTP/2.
-                    Default: true
-                    Env: FETCH_USE_HTTP2
-      --wiretap     Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                    Default: false
-                    Env: FETCH_WIRETAP
+                             The release tag to download from, otherwise the latest release
+      --[no-]skip-existing   Keep an existing file with the asset's name instead of downloading it again
+                             Default: true. Use --no-skip-existing when the asset name is the same in every release
+      --use-http2            Whether to use HTTP/2.
+                             Default: true
+                             Env: FETCH_USE_HTTP2
+      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
+                             Default: false
+                             Env: FETCH_WIRETAP
 ```
 
 ### github download-latest-asset
 
 ```
-Usage: mc-image-helper github download-asset [--name-pattern=<namePattern>] [--output-directory=<outputDirectory>]
-                                             [--release-tag=<releaseTag>] [[--use-http2] [--wiretap]] org/repo
+Usage: mc-image-helper github download-asset [--[no-]skip-existing] [--name-pattern=<namePattern>]
+                                             [--output-directory=<outputDirectory>] [--release-tag=<releaseTag>]
+                                             [[--use-http2] [--wiretap]] org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
       org/repo
       --name-pattern=<namePattern>
@@ -384,13 +388,15 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                    The release tag to download from, otherwise the latest release
-      --use-http2   Whether to use HTTP/2.
-                    Default: true
-                    Env: FETCH_USE_HTTP2
-      --wiretap     Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                    Default: false
-                    Env: FETCH_WIRETAP
+                             The release tag to download from, otherwise the latest release
+      --[no-]skip-existing   Keep an existing file with the asset's name instead of downloading it again
+                             Default: true. Use --no-skip-existing when the asset name is the same in every release
+      --use-http2            Whether to use HTTP/2.
+                             Default: true
+                             Env: FETCH_USE_HTTP2
+      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
+                             Default: false
+                             Env: FETCH_WIRETAP
 ```
 
 ### hangar
