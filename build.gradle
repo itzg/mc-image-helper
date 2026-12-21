@@ -131,12 +131,12 @@ repositories {
 dependencies {
   def picocliVersion = '4.7.7'
 
-  implementation(platform('com.fasterxml.jackson:jackson-bom:2.23.0'))
+  implementation(platform('com.fasterxml.jackson:jackson-bom:2.23.1'))
   // 1.4.+ requires Java 11 and we are stuck on 8
   implementation(platform('ch.qos.logback:logback-parent:1.5.25'))
   // reactor-bom lags netty just a bit, so make sure it's the one preferred since we use reactor directly
-  implementation enforcedPlatform('io.projectreactor:reactor-bom:2026.0.0')
-  implementation platform('io.netty:netty-bom:4.2.21.Final')
+  implementation enforcedPlatform('io.projectreactor:reactor-bom:2026.0.1')
+  implementation platform('io.netty:netty-bom:4.2.22.Final')
 
   implementation 'ch.qos.logback:logback-core'
   implementation 'ch.qos.logback:logback-classic'
@@ -171,7 +171,7 @@ dependencies {
   runtimeOnly 'io.netty:netty-transport-native-epoll::linux-x86_64'
   runtimeOnly 'io.netty:netty-transport-native-epoll::linux-aarch_64'
 
-  implementation 'org.apache.maven:maven-artifact:3.10.2'
+  implementation 'org.apache.maven:maven-artifact:3.10.3'
   implementation 'commons-codec:commons-codec:1.23.0'
   implementation 'org.jetbrains:annotations:26.1.0'
   implementation 'land.oras:oras-java-sdk:0.6.5'
