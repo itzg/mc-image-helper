@@ -1505,6 +1505,8 @@ One of the following identifiers or can be prefixed with `list of ` to indicate 
 
 For CurseForge packs, `modpacks.<slug>.overridesExclusions` accepts ant-style paths relative to the overrides directory. These patterns are combined with `--overrides-exclusions`; `*` matches non-slash characters, `**` matches across directories, and `?` matches one character. Project `excludes` and `forceIncludes` continue to accept slugs or IDs and do not filter bundled override files. Use `--force-synchronize` to reapply changed patterns to an existing installation.
 
+Modrinth packs read the same `modpacks.<slug>.overridesExclusions` from `--default-exclude-includes`, keyed by the Modrinth project slug, and combine it with `--overrides-exclusions` in the same way.
+
 ```json
 {
   "$schema": "http://json-schema.org/draft-04/schema#",
