@@ -6,6 +6,7 @@ import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import me.itzg.helpers.errors.InvalidParameterException;
@@ -17,8 +18,8 @@ import picocli.CommandLine.Option;
 @Slf4j
 public class CheckMemoryCommand implements Callable<Integer> {
 
-    private static final Pattern PERCENTAGE = Pattern.compile("\\d+(\\.\\d+)?\\s*%");
-    private static final Pattern MEMORY_SIZE = Pattern.compile("\\d+[KMGT]?");
+    private static final Pattern PERCENTAGE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*%");
+    private static final Pattern MEMORY_SIZE = Pattern.compile("(\\d+)([KMGT]?)");
     private static final String DEFAULT_TOLERANCE = "512M";
 
     @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
@@ -91,29 +92,29 @@ public class CheckMemoryCommand implements Callable<Integer> {
         }
 
         final String text = value.trim().toUpperCase();
-        if (PERCENTAGE.matcher(text).matches()) {
+        final Matcher percentage = PERCENTAGE.matcher(text);
+        if (percentage.matches()) {
             // the JVM also applies percentages to the total memory rather than what is currently free
-            final double percentage = Double.parseDouble(text.substring(0, text.length() - 1));
-            return (long) (total * percentage / 100);
+            return (long) (total * Double.parseDouble(percentage.group(1)) / 100);
         }
-        if (!MEMORY_SIZE.matcher(text).matches()) {
+
+        final Matcher memorySize = MEMORY_SIZE.matcher(text);
+        if (!memorySize.matches()) {
             throw new InvalidParameterException(
                 "Invalid memory size " + value + ", expected a value like 512M, 4G, or 75%"
             );
         }
 
-        final char unit = text.charAt(text.length() - 1);
-        final String digits = Character.isDigit(unit) ? text : text.substring(0, text.length() - 1);
-        final long scale = switch (unit) {
-            case 'K' -> 1024L;
-            case 'M' -> 1024L * 1024;
-            case 'G' -> 1024L * 1024 * 1024;
-            case 'T' -> 1024L * 1024 * 1024 * 1024;
+        final long scale = switch (memorySize.group(2)) {
+            case "K" -> 1024L;
+            case "M" -> 1024L * 1024;
+            case "G" -> 1024L * 1024 * 1024;
+            case "T" -> 1024L * 1024 * 1024 * 1024;
             default -> 1;
         };
 
         try {
-            return Math.multiplyExact(Long.parseLong(digits), scale);
+            return Math.multiplyExact(Long.parseLong(memorySize.group(1)), scale);
         } catch (NumberFormatException | ArithmeticException e) {
             throw new InvalidParameterException("Memory size " + value + " is too large", e);
         }
