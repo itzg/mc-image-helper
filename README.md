@@ -174,13 +174,14 @@ Usage: mc-image-helper assert propertyEquals --expect=<expectedValue> --file=<fi
 ### check-memory
 
 ```
-Usage: mc-image-helper check-memory [-h] [--init-memory=<initMemory>] [--max-memory=<maxMemory>]
+Usage: mc-image-helper check-memory [-h] [--init-memory=SIZE] [--max-memory=SIZE] [--memory-tolerance=SIZE]
 Checks that the requested memory fits into the available memory
-  -h, --help   Show this usage and exit
-      --init-memory=<initMemory>
-               Initial heap size, such as 512M, 4G, or 50%
-      --max-memory=<maxMemory>
-               Maximum heap size, such as 512M, 4G, or 75%
+  -h, --help               Show this usage and exit
+      --init-memory=SIZE   Initial heap size, such as 512M, 4G, or 50%
+      --max-memory=SIZE    Maximum heap size, such as 512M, 4G, or 75%
+      --memory-tolerance=SIZE
+                           Memory to leave for the JVM outside of the heap, such as 512M or 10%
+                           Default is 512M
 ```
 
 ### compare-versions
