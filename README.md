@@ -10,6 +10,8 @@ This tool does the complicated bits for the [itzg/minecraft-server](https://gith
 
 > **NOTE** The following documentation may not always be up-to-date. Please be sure to use `-h` or `--help` after any subcommand to view the current usage.
 
+The shared HTTP client retries prematurely closed GET and HEAD responses up to three times with backoff. This retry policy does not apply to form POSTs.
+
 <!-- START of documentation generated using `mc-image-helper --help` -->
 
 ```

@@ -7,6 +7,7 @@ import static me.itzg.helpers.curseforge.ApiKeyHelper.loadApiKey;
 import static me.itzg.helpers.curseforge.CurseForgeApiClient.CACHING_NAMESPACE;
 import static me.itzg.helpers.curseforge.CurseForgeApiClient.modFileDownloadStatusHandler;
 import static me.itzg.helpers.http.Fetch.fetch;
+import static me.itzg.helpers.http.FetchBuilderBase.isRetryableTransportFailure;
 import static me.itzg.helpers.singles.MoreCollections.safeStreamFrom;
 
 import io.netty.channel.ChannelException;
@@ -817,10 +818,12 @@ public class CurseForgeInstaller {
             .retryWhen(
                 Retry.backoff(fileDownloadRetries, fileDownloadRetryMinDelay)
                     .filter(throwable ->
-                        throwable instanceof FileHashInvalidException ||
+                        !isRetryableTransportFailure(throwable) && (
+                            throwable instanceof FileHashInvalidException ||
                             throwable instanceof FailedRequestException ||
                             throwable instanceof IOException ||
                             throwable instanceof ChannelException
+                        )
                     )
                     .doBeforeRetry(retrySignal ->
                         log.warn("Retry #{} download of {} @ {}:{} due to {}: {}",
