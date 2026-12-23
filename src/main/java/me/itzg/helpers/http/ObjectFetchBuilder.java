@@ -20,6 +20,7 @@ public class ObjectFetchBuilder<T> extends FetchBuilderBase<ObjectFetchBuilder<T
     private final boolean listOf;
     private final ObjectReader reader;
     private final RequestAssembler requestAssembler;
+    private final boolean retryGet;
 
     protected ObjectFetchBuilder(State state, Class<T> type, boolean listOf, ObjectMapper objectMapper) {
         this(state, type, listOf, objectMapper, null);
@@ -36,6 +37,7 @@ public class ObjectFetchBuilder<T> extends FetchBuilderBase<ObjectFetchBuilder<T
             reader = objectMapper.readerFor(type);
         }
         this.requestAssembler = requestAssembler != null ? requestAssembler : this::assembleRequest;
+        this.retryGet = requestAssembler == null;
     }
 
     public T execute() {
@@ -52,10 +54,10 @@ public class ObjectFetchBuilder<T> extends FetchBuilderBase<ObjectFetchBuilder<T
     }
 
     private <R> Mono<R> assembleCommon() {
-        return useReactiveClient(client ->
+        final ReactiveClientUser<Mono<R>> request = client ->
             requestAssembler.assembleRequest(client)
-                .responseSingle(this::handleResponse)
-        );
+                .responseSingle(this::handleResponse);
+        return retryGet ? useReactiveClientWithRetry(request) : Mono.defer(() -> useReactiveClient(request));
     }
 
     private HttpClient.ResponseReceiver<?> assembleRequest(HttpClient client) {
@@ -80,7 +82,7 @@ public class ObjectFetchBuilder<T> extends FetchBuilderBase<ObjectFetchBuilder<T
         return bodyMono.asInputStream()
             .publishOn(Schedulers.boundedElastic())
             .flatMap(inputStream -> {
-                try {
+                try (inputStream) {
                     try {
                         return Mono.just(reader.readValue(inputStream));
                     } catch (IOException e) {
@@ -90,14 +92,10 @@ public class ObjectFetchBuilder<T> extends FetchBuilderBase<ObjectFetchBuilder<T
                             e
                         ));
                     }
-                } finally {
-                    try {
-                        //noinspection BlockingMethodInNonBlockingContext
-                        inputStream.close();
-                    } catch (IOException e) {
-                        log.warn("Unable to close body input stream", e);
-                    }
+                } catch (IOException e) {
+                    log.warn("Unable to close body input stream", e);
                 }
+                return Mono.empty();
             });
     }
 }

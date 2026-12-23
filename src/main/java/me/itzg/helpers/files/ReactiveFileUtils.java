@@ -3,6 +3,7 @@ package me.itzg.helpers.files;
 import io.netty.buffer.ByteBuf;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import reactor.netty.ByteBufFlux;
-import reactor.util.function.Tuple2;
 
 @Slf4j
 public class ReactiveFileUtils {
@@ -46,7 +46,20 @@ public class ReactiveFileUtils {
             .subscribeOn(Schedulers.boundedElastic());
     }
 
+    /**
+     * Writes the response to a file, using a fresh queue for each subscription.
+     * Network errors are propagated after the writer closes the file.
+     *
+     * @return the number of bytes received
+     */
     public static Mono<Long> writeByteBufFluxToFile(ByteBufFlux byteBufFlux, Path file) {
+        return Mono.defer(() -> writeByteBufFluxToFileAttempt(byteBufFlux, file));
+    }
+
+    /**
+     * Creates the network consumer and file writer for one subscription.
+     */
+    private static Mono<Long> writeByteBufFluxToFileAttempt(ByteBufFlux byteBufFlux, Path file) {
         final ByteBufQueue byteBufQueue = new ByteBufQueue();
 
         // Separate this into a pair of concurrent mono's
@@ -61,14 +74,19 @@ public class ReactiveFileUtils {
                             ByteBuf byteBuf;
                             while ((byteBuf = byteBufQueue.take()) != null) {
                                 try {
-                                    //noinspection ResultOfMethodCallIgnored
-                                    channel.write(byteBuf.nioBuffer());
+                                    final ByteBuffer buffer = byteBuf.nioBuffer();
+                                    while (buffer.hasRemaining()) {
+                                        //noinspection ResultOfMethodCallIgnored
+                                        channel.write(buffer);
+                                    }
                                 } finally {
                                     byteBuf.release();
                                 }
                             }
 
                             return file;
+                        } finally {
+                            byteBufQueue.discard();
                         }
                     })
                     // ...which runs in a separate thread
@@ -83,11 +101,16 @@ public class ReactiveFileUtils {
                         byteBufQueue.add(byteBuf);
                         return amount;
                     })
-                    .doOnTerminate(byteBufQueue::finish)
+                    .doFinally(signal -> byteBufQueue.finish())
                     .collect(Collectors.<Integer>summingLong(value -> value))
+                    // Delay a network error until the writer has closed the file.
+                    .materialize()
             )
-            // Just expose the total bytes read from network
-            .map(Tuple2::getT2);
+            .flatMap(tuple -> Mono.just(tuple.getT2())
+                // Once the writer finishes and closes the file, restore the materialized
+                // network outcome (success or error) so it can be propagated normally.
+                .dematerialize()
+            );
     }
 
     /**

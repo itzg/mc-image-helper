@@ -1,5 +1,6 @@
 package me.itzg.helpers.fabric;
 
+import static me.itzg.helpers.http.FetchBuilderBase.isRetryableTransportFailure;
 import static me.itzg.helpers.versions.McVersioning.isLatest;
 import static me.itzg.helpers.versions.McVersioning.isSnapshot;
 
@@ -91,7 +92,7 @@ public class FabricMetaClient {
                         .switchIfEmpty(Mono.error(() -> new GenericException("Unable to find requested version")));
                 }
             })
-            .retryWhen(Retry.backoff(retryMaxAttempts, retryMinBackoff).filter(IOException.class::isInstance))
+            .retryWhen(Retry.backoff(retryMaxAttempts, retryMinBackoff).filter(FabricMetaClient::retryableIoException))
             .checkpoint();
     }
 
@@ -117,7 +118,7 @@ public class FabricMetaClient {
 
                 return Mono.just(loader.getVersion());
             })
-            .retryWhen(Retry.backoff(retryMaxAttempts, retryMinBackoff).filter(IOException.class::isInstance))
+            .retryWhen(Retry.backoff(retryMaxAttempts, retryMinBackoff).filter(FabricMetaClient::retryableIoException))
             .checkpoint();
     }
 
@@ -139,7 +140,7 @@ public class FabricMetaClient {
                     () -> Mono.error(new GenericException("Failed to find stable installer from " + uriBuilder.getBaseUrl()))
                 )
             )
-            .retryWhen(Retry.backoff(retryMaxAttempts, retryMinBackoff).filter(IOException.class::isInstance))
+            .retryWhen(Retry.backoff(retryMaxAttempts, retryMinBackoff).filter(FabricMetaClient::retryableIoException))
             .checkpoint();
     }
 
@@ -181,7 +182,11 @@ public class FabricMetaClient {
             .toDirectory(outputDir)
             .handleStatus(statusHandler)
             .assemble()
-            .retryWhen(Retry.backoff(downloadRetryMaxAttempts, downloadRetryMinBackoff).filter(IOException.class::isInstance));
+            .retryWhen(Retry.backoff(downloadRetryMaxAttempts, downloadRetryMinBackoff).filter(FabricMetaClient::retryableIoException));
+    }
+
+    private static boolean retryableIoException(Throwable throwable) {
+        return throwable instanceof IOException && !isRetryableTransportFailure(throwable);
     }
 
     /**

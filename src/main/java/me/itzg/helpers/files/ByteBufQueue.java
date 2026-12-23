@@ -6,6 +6,9 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
+/**
+ * Transfers ownership of retained buffers from the network consumer to the file writer.
+ */
 class ByteBufQueue {
 
     final Lock lock = new ReentrantLock();
@@ -16,7 +19,13 @@ class ByteBufQueue {
     public void add(ByteBuf buf) {
         lock.lock();
         try {
-            buffers.add(buf);
+            if (finished) {
+                // Once finished, the queue cannot take ownership of another retained buffer.
+                buf.release();
+            }
+            else {
+                buffers.add(buf);
+            }
         } finally {
             readyOrFinished.signal();
             lock.unlock();
@@ -41,10 +50,30 @@ class ByteBufQueue {
         }
     }
 
+    /**
+     * Signals that the network consumer has stopped; the writer can still drain queued buffers.
+     */
     public void finish() {
         lock.lock();
         try {
             finished = true;
+            readyOrFinished.signal();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Called when the writer exits, including on failure, to release any remaining buffers.
+     */
+    public void discard() {
+        lock.lock();
+        try {
+            finished = true;
+            ByteBuf buf;
+            while ((buf = buffers.poll()) != null) {
+                buf.release();
+            }
             readyOrFinished.signal();
         } finally {
             lock.unlock();

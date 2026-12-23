@@ -1,23 +1,13 @@
 package me.itzg.helpers.forge;
 
 import static com.github.stefanbirkner.systemlambda.SystemLambda.tapSystemErr;
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
-import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.reset;
-import static com.github.tomakehurst.wiremock.client.WireMock.resetAllRequests;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.verify;
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -208,7 +198,8 @@ class InstallForgeCommandTest {
         assertThat(run(tempDir, "--force-reinstall", "--forge-installer-url", url))
             .isEqualTo(ExitCode.SOFTWARE);
 
-        verify(2, getRequestedFor(urlEqualTo(INSTALLER_PATH)));
+        // Each of the two installs makes an initial request and three retries.
+        verify(8, getRequestedFor(urlEqualTo(INSTALLER_PATH)));
         assertThat(Files.readString(tempDir.resolve(".forge-manifest.json"))).isEqualTo(manifest);
         assertThat(installerStagingFiles()).containsExactlyInAnyOrderElementsOf(stagingBefore);
         assertThat(tempDir.resolve("forge-1.20.2-48.1.0.jar")).exists();
