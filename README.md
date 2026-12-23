@@ -27,6 +27,7 @@ Commands:
   archive                         Archive helpers, checking for path traversal and extracting archives
   asciify                         Converts UTF-8 on stdin to ASCII by escaping Unicode characters
   assert                          Provides assertion operators for verifying container setup
+  check-memory                    Checks that the requested memory fits into the available memory
   compare-versions                Used for shell scripting, exits with success(0) when comparison is satisfied or 1
                                     when not
   curseforge-files                Download and manage individual mod/plugin files from CurseForge
@@ -170,6 +171,19 @@ Usage: mc-image-helper assert propertyEquals --expect=<expectedValue> --file=<fi
       --file=<file>   Property file
       --property=<property>
 
+```
+
+### check-memory
+
+```
+Usage: mc-image-helper check-memory [-h] [--init-memory=SIZE] [--max-memory=SIZE] [--memory-tolerance=SIZE]
+Checks that the requested memory fits into the available memory
+  -h, --help               Show this usage and exit
+      --init-memory=SIZE   Initial heap size, such as 512M, 4G, or 50%
+      --max-memory=SIZE    Maximum heap size, such as 512M, 4G, or 75%
+      --memory-tolerance=SIZE
+                           Memory to leave for the JVM outside of the heap, such as 512M or 10%
+                           Default is 512M
 ```
 
 ### compare-versions
@@ -1095,9 +1109,9 @@ directories, and URLs
 Usage: mc-image-helper modrinth [--ignore-failed-upgrades] [--skip-existing] [--skip-up-to-date]
                                 [--allowed-version-type=<defaultVersionType>] [--api-base-url=<baseUrl>]
                                 [--download-dependencies=<downloadDependencies>] --game-version=<gameVersion>
-                                --loader=<loader> [--output-directory=DIR]
-                                [--world-directory=<worldDirectory>] [--projects=[loader:]id|slug[?][:version][,|<nl>
-                                [loader:]id|slug[?][:version]...]]... [[--use-http2] [--wiretap]]
+                                --loader=<loader> [--output-directory=DIR] [--world-directory=<worldDirectory>]
+                                [--projects=[loader:]id|slug[?][:version][,|<nl>[loader:]id|slug[?][:version]...]]...
+                                [[--use-http2] [--wiretap]]
 Automates downloading of modrinth resources
       --allowed-version-type=<defaultVersionType>
                           Valid values: release, beta, alpha (optional '+' suffix)
