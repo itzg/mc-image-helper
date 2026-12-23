@@ -48,9 +48,10 @@ public class GithubClient {
      * Downloads the first asset of a release matching the name pattern.
      *
      * @param releaseTag the release tag to download from, or {@code null} to use the latest release
+     * @param skipExisting keep an existing file with the asset's name instead of downloading it again
      */
     public Mono<Path> downloadAsset(String org, String repo, @Nullable String releaseTag,
-            @Nullable Pattern namePattern, Path outputDirectory) {
+            @Nullable Pattern namePattern, Path outputDirectory, boolean skipExisting) {
         final URI releaseUri = releaseTag == null
             ? uriBuilder.resolve("/repos/{org}/{repo}/releases/latest", org, repo)
             : uriBuilder.resolve("/repos/{org}/{repo}/releases/tags/{tag}", org, repo, releaseTag);
@@ -82,7 +83,7 @@ public class GithubClient {
                             .acceptContentTypes(Collections.singletonList("application/octet-stream"))
                             .withAuthorization("Bearer", token)
                             .toDirectory(outputDirectory)
-                            .skipExisting(true)
+                            .skipExisting(skipExisting)
                             .assemble()
                     );
             });
