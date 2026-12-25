@@ -3,6 +3,8 @@ package me.itzg.helpers.sync;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import java.io.IOException;
@@ -681,6 +683,121 @@ void recursiveDirectoryCopy() throws IOException {
                 .hasContent("two");
             assertThat(destDir3.resolve("three.yaml"))
                 .hasContent("three");
+        }
+
+        @Test
+        void ignoreFailedDownloadsKeepsPreviousFile(WireMockRuntimeInfo wmInfo) {
+            final Path destDir = tempDir.resolve("dest");
+            final String fileUrl = wmInfo.getHttpBaseUrl() + "/file.jar";
+
+            stubRemoteSrc("file.jar", "remote");
+            assertThat(executeManaged(destDir, fileUrl)).isEqualTo(CommandLine.ExitCode.OK);
+
+            reset();
+            stubRemoteSrcFailure("file.jar", serviceUnavailable());
+
+            assertThat(executeManaged(destDir, "--ignore-failed-downloads", fileUrl))
+                .isEqualTo(CommandLine.ExitCode.OK);
+
+            assertThat(destDir.resolve("file.jar")).hasContent("remote");
+            assertThat(destDir.resolve(".remote-manifest.json")).content().contains("file.jar");
+        }
+
+        @Test
+        void ignoreFailedDownloadsKeepsPreviousFileWhenHostUnreachable(WireMockRuntimeInfo wmInfo) {
+            final Path destDir = tempDir.resolve("dest");
+            final String fileUrl = wmInfo.getHttpBaseUrl() + "/file.jar";
+
+            stubRemoteSrc("file.jar", "remote");
+            assertThat(executeManaged(destDir, fileUrl)).isEqualTo(CommandLine.ExitCode.OK);
+
+            reset();
+            stubRemoteSrcFailure("file.jar", aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER));
+
+            assertThat(executeManaged(destDir, "--ignore-failed-downloads", fileUrl))
+                .isEqualTo(CommandLine.ExitCode.OK);
+
+            assertThat(destDir.resolve("file.jar")).hasContent("remote");
+        }       
+
+        @Test
+        void ignoreFailedDownloadsKeepsFailedAndAddsNewFiles(WireMockRuntimeInfo wmInfo) {
+            final Path destDir = tempDir.resolve("dest");
+            final String baseUrl = wmInfo.getHttpBaseUrl();
+
+            stubRemoteSrc("one.jar", "one");
+            stubRemoteSrc("two.jar", "two");
+            assertThat(executeManaged(destDir, baseUrl + "/one.jar", baseUrl + "/two.jar"))
+                .isEqualTo(CommandLine.ExitCode.OK);
+
+            // one.jar is down, two.jar is still available and three.jar is new
+            reset();
+            stubRemoteSrcFailure("one.jar", serviceUnavailable());
+            stubRemoteSrc("two.jar", "two");
+            stubRemoteSrc("three.jar", "three");
+
+            assertThat(executeManaged(destDir, "--ignore-failed-downloads",
+                baseUrl + "/one.jar", baseUrl + "/two.jar", baseUrl + "/three.jar"))
+                .isEqualTo(CommandLine.ExitCode.OK);
+
+            assertThat(destDir.resolve("one.jar")).hasContent("one");
+            assertThat(destDir.resolve("two.jar")).hasContent("two");
+            assertThat(destDir.resolve("three.jar")).hasContent("three");
+            assertThat(destDir.resolve(".remote-manifest.json")).content()
+                .contains("one.jar", "two.jar", "three.jar");
+        }
+
+        @Test
+        void failsWithoutIgnoreFailedDownloads(WireMockRuntimeInfo wmInfo) {
+            final Path destDir = tempDir.resolve("dest");
+            final String fileUrl = wmInfo.getHttpBaseUrl() + "/file.jar";
+
+            stubRemoteSrc("file.jar", "remote");
+            assertThat(executeManaged(destDir, fileUrl)).isEqualTo(CommandLine.ExitCode.OK);
+
+            reset();
+            stubRemoteSrcFailure("file.jar", serviceUnavailable());
+
+            assertThat(executeManaged(destDir, fileUrl)).isNotEqualTo(CommandLine.ExitCode.OK);
+        }
+
+        @Test
+        void ignoreFailedDownloadsStillFailsWithoutPreviousInstall(WireMockRuntimeInfo wmInfo) {
+            final Path destDir = tempDir.resolve("dest");
+
+            stubRemoteSrcFailure("file.jar", serviceUnavailable());
+
+            assertThat(executeManaged(destDir, "--ignore-failed-downloads", wmInfo.getHttpBaseUrl() + "/file.jar"))
+                .isNotEqualTo(CommandLine.ExitCode.OK);
+        }
+
+        @Test
+        void ignoreFailedDownloadsStillFailsWhenNotFound(WireMockRuntimeInfo wmInfo) {
+            final Path destDir = tempDir.resolve("dest");
+            final String fileUrl = wmInfo.getHttpBaseUrl() + "/file.jar";
+
+            stubRemoteSrc("file.jar", "remote");
+            assertThat(executeManaged(destDir, fileUrl)).isEqualTo(CommandLine.ExitCode.OK);
+
+            reset();
+            stubRemoteSrcFailure("file.jar", notFound());
+
+            assertThat(executeManaged(destDir, "--ignore-failed-downloads", fileUrl))
+                .isNotEqualTo(CommandLine.ExitCode.OK);
+        }
+
+        private int executeManaged(Path destDir, String... args) {
+            final String[] allArgs = new String[args.length + 4];
+            allArgs[0] = "--to";
+            allArgs[1] = destDir.toString();
+            allArgs[2] = "--scope";
+            allArgs[3] = "remote";
+            System.arraycopy(args, 0, allArgs, 4, args.length);
+            return new CommandLine(new MultiCopyCommand()).execute(allArgs);
+        }
+
+        private void stubRemoteSrcFailure(String filename, ResponseDefinitionBuilder response) {
+            stubFor(any(urlPathEqualTo("/" + filename)).willReturn(response));
         }
 
         private void stubRemoteSrc(String filename, String content) {

@@ -14,8 +14,10 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
@@ -98,6 +100,13 @@ public class MultiCopyCommand implements Callable<Integer> {
     @Option(names = "--ignore-missing-sources", description = "Don't log or fail exit code when any or all sources are missing")
     boolean ignoreMissingSources;
 
+    @Option(names = "--ignore-failed-downloads",
+        description = "When downloading a remote source fails, such as the host being unreachable or returning a server error,"
+            + " log a warning and keep the previously copied files instead of failing."
+            + "%nOnly applies when a previous manifest exists. Invalid parameters still fail."
+    )
+    boolean ignoreFailedDownloads;
+
     @ArgGroup(exclusive = false)
     SharedFetchArgs sharedFetchArgs = new SharedFetchArgs();
 
@@ -135,6 +144,11 @@ public class MultiCopyCommand implements Callable<Integer> {
      */
     private final Map<String, Mono<Path>> remoteArchives = new ConcurrentHashMap<>();
 
+    /**
+     * Remote sources that failed to download and were ignored due to --ignore-failed-downloads
+     */
+    private final List<String> failedSources = Collections.synchronizedList(new ArrayList<>());
+
     @Option(names = "--max-concurrent-sources", defaultValue = "10", description = "Maximum number of sources to process concurrently")
     int maxConccurentSources;
 
@@ -160,7 +174,12 @@ public class MultiCopyCommand implements Callable<Integer> {
                 .collectList()
                 .block();
 
-            cleanupAndSaveManifest(results);
+            if (!failedSources.isEmpty()) {
+                keepPreviousFiles(results);
+            }
+            else {
+                cleanupAndSaveManifest(results);
+            }
         }
 
         return ExitCode.OK;
@@ -182,6 +201,28 @@ public class MultiCopyCommand implements Callable<Integer> {
 
             Manifests.apply(dest, manifestId, newManifest);
         }
+    }
+
+    /**
+     * Used when some remote sources failed and were ignored: keeps all files from the previous manifest,
+     * adds the files that were copied in this run, and skips the cleanup.
+     */
+    private void keepPreviousFiles(List<Path> paths) {
+        final MultiCopyManifest prevManifest = manifestId != null ?
+            Manifests.load(dest, manifestId, MultiCopyManifest.class) : null;
+        if (prevManifest == null) {
+            throw new GenericException("Failed to download " + failedSources
+                + " and there is no previous installation to keep");
+        }
+
+        final Set<String> files = new LinkedHashSet<>(prevManifest.getFiles());
+        files.addAll(Manifests.relativizeAll(dest, paths));
+        Manifests.apply(dest, manifestId, MultiCopyManifest.builder()
+            .files(files)
+            .build());
+
+        log.warn("Some sources could not be downloaded, so the previously copied files were kept."
+            + " The server might be incomplete or out of date.");
     }
 
     private Publisher<Path> processSource(SharedFetch sharedFetch, String source, boolean fileIsListing, Path parentDestination) {
@@ -389,6 +430,16 @@ public class MultiCopyCommand implements Callable<Integer> {
             .assemble()
             .onErrorResume(throwable -> ignoreMissingSources && FailedRequestException.isNotFound(throwable),
                 throwable -> Mono.empty()
+            )
+            .onErrorResume(throwable -> ignoreFailedDownloads
+                    && !(throwable instanceof InvalidParameterException)
+                    && !FailedRequestException.isNotFound(throwable),
+                throwable -> {
+                    log.warn("Failed to download {}, keeping the previously copied file if present. Cause: {}",
+                        source, throwable.getMessage());
+                    failedSources.add(source);
+                    return Mono.empty();
+                }
             )
             .checkpoint("Retrieving " + source, true);
     }
