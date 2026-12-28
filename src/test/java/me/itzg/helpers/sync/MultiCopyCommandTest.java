@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import me.itzg.helpers.files.Manifests;
 import me.itzg.helpers.http.FailedRequestException;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -718,7 +719,7 @@ void recursiveDirectoryCopy() throws IOException {
                 .isEqualTo(CommandLine.ExitCode.OK);
 
             assertThat(destDir.resolve("file.jar")).hasContent("remote");
-        }       
+        }
 
         @Test
         void ignoreFailedDownloadsKeepsFailedAndAddsNewFiles(WireMockRuntimeInfo wmInfo) {
@@ -787,12 +788,10 @@ void recursiveDirectoryCopy() throws IOException {
         }
 
         private int executeManaged(Path destDir, String... args) {
-            final String[] allArgs = new String[args.length + 4];
-            allArgs[0] = "--to";
-            allArgs[1] = destDir.toString();
-            allArgs[2] = "--scope";
-            allArgs[3] = "remote";
-            System.arraycopy(args, 0, allArgs, 4, args.length);
+            String[] allArgs = Stream.concat(
+                Stream.of("--to", destDir.toString(), "--scope", "remote"),
+                Arrays.stream(args)
+            ).toArray(String[]::new);
             return new CommandLine(new MultiCopyCommand()).execute(allArgs);
         }
 

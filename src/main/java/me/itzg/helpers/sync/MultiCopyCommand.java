@@ -17,6 +17,7 @@ import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
@@ -103,7 +104,7 @@ public class MultiCopyCommand implements Callable<Integer> {
     @Option(names = "--ignore-failed-downloads",
         description = "When downloading a remote source fails, such as the host being unreachable or returning a server error,"
             + " log a warning and keep the previously copied files instead of failing."
-            + "%nOnly applies when a previous manifest exists. Invalid parameters still fail."
+            + "%nOnly applies when a previous manifest exists."
     )
     boolean ignoreFailedDownloads;
 
@@ -145,9 +146,10 @@ public class MultiCopyCommand implements Callable<Integer> {
     private final Map<String, Mono<Path>> remoteArchives = new ConcurrentHashMap<>();
 
     /**
-     * Remote sources that failed to download and were ignored due to --ignore-failed-downloads
+     * Either the path of a copied file or the remote source that failed to download
+     * and was ignored due to --ignore-failed-downloads
      */
-    private final List<String> failedSources = Collections.synchronizedList(new ArrayList<>());
+    record CopyResult(Path path, String failedSource) {}
 
     @Option(names = "--max-concurrent-sources", defaultValue = "10", description = "Maximum number of sources to process concurrently")
     int maxConccurentSources;
@@ -162,7 +164,7 @@ public class MultiCopyCommand implements Callable<Integer> {
 
         try (SharedFetch sharedFetch = Fetch.sharedFetch("mcopy", sharedFetchArgs.options())) {
 
-            final List<Path> results = Flux.fromIterable(sources)
+            final List<CopyResult> results = Flux.fromIterable(sources)
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .flatMapDelayError(
@@ -174,11 +176,20 @@ public class MultiCopyCommand implements Callable<Integer> {
                 .collectList()
                 .block();
 
+            final List<Path> paths = results.stream()
+                .map(CopyResult::path)
+                .filter(Objects::nonNull)
+                .toList();
+            final List<String> failedSources = results.stream()
+                .map(CopyResult::failedSource)
+                .filter(Objects::nonNull)
+                .toList();
+
             if (!failedSources.isEmpty()) {
-                keepPreviousFiles(results);
+                keepPreviousFiles(paths, failedSources);
             }
             else {
-                cleanupAndSaveManifest(results);
+                cleanupAndSaveManifest(paths);
             }
         }
 
@@ -207,7 +218,7 @@ public class MultiCopyCommand implements Callable<Integer> {
      * Used when some remote sources failed and were ignored: keeps all files from the previous manifest,
      * adds the files that were copied in this run, and skips the cleanup.
      */
-    private void keepPreviousFiles(List<Path> paths) {
+    private void keepPreviousFiles(List<Path> paths, List<String> failedSources) {
         final MultiCopyManifest prevManifest = manifestId != null ?
             Manifests.load(dest, manifestId, MultiCopyManifest.class) : null;
         if (prevManifest == null) {
@@ -225,7 +236,7 @@ public class MultiCopyCommand implements Callable<Integer> {
             + " The server might be incomplete or out of date.");
     }
 
-    private Publisher<Path> processSource(SharedFetch sharedFetch, String source, boolean fileIsListing, Path parentDestination) {
+    private Publisher<CopyResult> processSource(SharedFetch sharedFetch, String source, boolean fileIsListing, Path parentDestination) {
         final Path destination;
         final String resolvedSource;
 
@@ -240,7 +251,7 @@ public class MultiCopyCommand implements Callable<Integer> {
                 source.substring(0, archiveDelimiterPos),
                 source.substring(archiveDelimiterPos + archiveDelimiter.length()),
                 parentDestination
-            );
+            ).map(file -> new CopyResult(file, null));
         }
 
         final int delimiterPos = source.indexOf(destinationDelimiter);
@@ -282,16 +293,16 @@ public class MultiCopyCommand implements Callable<Integer> {
                     }
 
                     if (Files.isDirectory(path)) {
-                        return processDirectory(path, destination);
+                        return processDirectory(path, destination).map(file -> new CopyResult(file, null));
                     }
                     else {
-                        return processFile(path, destination);
+                        return processFile(path, destination).map(file -> new CopyResult(file, null));
                     }
                 }
             });
     }
 
-    private Flux<Path> processListingFile(SharedFetch sharedFetch, Path listingFile, Path destination) {
+    private Flux<CopyResult> processListingFile(SharedFetch sharedFetch, Path listingFile, Path destination) {
         return Mono.just(listingFile)
             .publishOn(Schedulers.boundedElastic())
             .flatMapMany(path -> {
@@ -403,7 +414,7 @@ public class MultiCopyCommand implements Callable<Integer> {
             });
     }
 
-    private Mono<Path> processRemoteSource(String source, Path destination) {
+    private Mono<CopyResult> processRemoteSource(String source, Path destination) {
         return Fetch.fetch(URI.create(source))
             .userAgentCommand(COMMAND_NAME)
             .toDirectory(destination)
@@ -428,6 +439,7 @@ public class MultiCopyCommand implements Callable<Integer> {
                 }
             })
             .assemble()
+            .map(file -> new CopyResult(file, null))
             .onErrorResume(throwable -> ignoreMissingSources && FailedRequestException.isNotFound(throwable),
                 throwable -> Mono.empty()
             )
@@ -437,8 +449,7 @@ public class MultiCopyCommand implements Callable<Integer> {
                 throwable -> {
                     log.warn("Failed to download {}, keeping the previously copied file if present. Cause: {}",
                         source, throwable.getMessage());
-                    failedSources.add(source);
-                    return Mono.empty();
+                    return Mono.just(new CopyResult(null, source));
                 }
             )
             .checkpoint("Retrieving " + source, true);
@@ -562,7 +573,7 @@ public class MultiCopyCommand implements Callable<Integer> {
         return log.atLevel(quietWhenSkipped ? Level.DEBUG : Level.INFO);
     }
 
-    private Flux<Path> processRemoteListingFile(String source, Path destination, SharedFetch sharedFetch) {
+    private Flux<CopyResult> processRemoteListingFile(String source, Path destination, SharedFetch sharedFetch) {
         return Mono.just(source)
             .flatMapMany(s ->
                 sharedFetch.fetch(URI.create(source))

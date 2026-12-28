@@ -1084,7 +1084,7 @@ directories, and URLs
       --ignore-failed-downloads
                              When downloading a remote source fails, such as the host being unreachable or returning a
                                server error, log a warning and keep the previously copied files instead of failing.
-                             Only applies when a previous manifest exists. Invalid parameters still fail.
+                             Only applies when a previous manifest exists.
       --ignore-missing-sources
                              Don't log or fail exit code when any or all sources are missing
       --max-concurrent-sources=<maxConccurentSources>
