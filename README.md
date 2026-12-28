@@ -10,6 +10,8 @@ This tool does the complicated bits for the [itzg/minecraft-server](https://gith
 
 > **NOTE** The following documentation may not always be up-to-date. Please be sure to use `-h` or `--help` after any subcommand to view the current usage.
 
+The shared HTTP client retries prematurely closed GET and HEAD responses up to three times with backoff. This retry policy does not apply to form POSTs.
+
 <!-- START of documentation generated using `mc-image-helper --help` -->
 
 ```
@@ -25,6 +27,7 @@ Commands:
   archive                         Archive helpers, checking for path traversal and extracting archives
   asciify                         Converts UTF-8 on stdin to ASCII by escaping Unicode characters
   assert                          Provides assertion operators for verifying container setup
+  check-memory                    Checks that the requested memory fits into the available memory
   compare-versions                Used for shell scripting, exits with success(0) when comparison is satisfied or 1
                                     when not
   curseforge-files                Download and manage individual mod/plugin files from CurseForge
@@ -168,6 +171,19 @@ Usage: mc-image-helper assert propertyEquals --expect=<expectedValue> --file=<fi
       --file=<file>   Property file
       --property=<property>
 
+```
+
+### check-memory
+
+```
+Usage: mc-image-helper check-memory [-h] [--init-memory=SIZE] [--max-memory=SIZE] [--memory-tolerance=SIZE]
+Checks that the requested memory fits into the available memory
+  -h, --help               Show this usage and exit
+      --init-memory=SIZE   Initial heap size, such as 512M, 4G, or 50%
+      --max-memory=SIZE    Maximum heap size, such as 512M, 4G, or 75%
+      --memory-tolerance=SIZE
+                           Memory to leave for the JVM outside of the heap, such as 512M or 10%
+                           Default is 512M
 ```
 
 ### compare-versions
@@ -1098,9 +1114,9 @@ directories, and URLs
 Usage: mc-image-helper modrinth [--ignore-failed-upgrades] [--skip-existing] [--skip-up-to-date]
                                 [--allowed-version-type=<defaultVersionType>] [--api-base-url=<baseUrl>]
                                 [--download-dependencies=<downloadDependencies>] --game-version=<gameVersion>
-                                --loader=<loader> [--output-directory=DIR]
-                                [--world-directory=<worldDirectory>] [--projects=[loader:]id|slug[?][:version][,|<nl>
-                                [loader:]id|slug[?][:version]...]]... [[--use-http2] [--wiretap]]
+                                --loader=<loader> [--output-directory=DIR] [--world-directory=<worldDirectory>]
+                                [--projects=[loader:]id|slug[?][:version][,|<nl>[loader:]id|slug[?][:version]...]]...
+                                [[--use-http2] [--wiretap]]
 Automates downloading of modrinth resources
       --allowed-version-type=<defaultVersionType>
                           Valid values: release, beta, alpha (optional '+' suffix)
@@ -1509,6 +1525,8 @@ One of the following identifiers or can be prefixed with `list of ` to indicate 
 ## Exclude/Include File Schema
 
 For CurseForge packs, `modpacks.<slug>.overridesExclusions` accepts ant-style paths relative to the overrides directory. These patterns are combined with `--overrides-exclusions`; `*` matches non-slash characters, `**` matches across directories, and `?` matches one character. Project `excludes` and `forceIncludes` continue to accept slugs or IDs and do not filter bundled override files. Use `--force-synchronize` to reapply changed patterns to an existing installation.
+
+Modrinth packs read the same `modpacks.<slug>.overridesExclusions` from `--default-exclude-includes`, keyed by the Modrinth project slug, and combine it with `--overrides-exclusions` in the same way.
 
 ```json
 {

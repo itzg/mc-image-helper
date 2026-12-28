@@ -17,6 +17,8 @@ import me.itzg.helpers.http.SharedFetch.Options;
 import org.intellij.lang.annotations.Language;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import reactor.core.publisher.Flux;
 
 @WireMockTest
@@ -193,5 +195,37 @@ class CurseForgeApiClientTest {
         assertThat(tempDir.resolve(fileName))
             .exists()
             .content().isEqualTo("file content");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "250000, /files/250/0/",
+        "9827055, /files/9827/55/",
+        "10081002, /files/10081/2/",
+    })
+    void fallbackUrlSplitsFileIdLikeCurseForge(int fileId, String expectedPrefix, @TempDir Path tempDir, WireMockRuntimeInfo wmInfo) {
+        final CurseForgeFile cfFile = new CurseForgeFile();
+        cfFile.setId(fileId);
+        cfFile.setGameId(432);
+        cfFile.setModId(1);
+        cfFile.setDownloadUrl(null);
+        final String fileName = "mod.jar";
+        cfFile.setFileName(fileName);
+
+        stubFor(get(urlPathEqualTo(expectedPrefix + fileName))
+            .willReturn(aResponse()
+                .withBody("file content")
+                .withHeader("Content-Type", "application/java-archive")
+            )
+        );
+
+        final Path result = new CurseForgeApiClient(wmInfo.getHttpBaseUrl()+"/api", "key", Options.builder().build(), "432",
+            new ApiCachingDisabled(), wmInfo.getHttpBaseUrl()
+        )
+            .download(cfFile, tempDir.resolve(fileName), (status, uri, file) -> {})
+            .block(Duration.ofSeconds(5));
+
+        assertThat(result).isNotNull();
+        assertThat(tempDir.resolve(fileName)).content().isEqualTo("file content");
     }
 }

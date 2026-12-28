@@ -1,5 +1,6 @@
 package me.itzg.helpers.modrinth;
 
+import static me.itzg.helpers.singles.MoreCollections.safeStreamFrom;
 import static me.itzg.helpers.singles.NormalizeOptions.normalizeOptionList;
 
 import java.io.IOException;
@@ -7,6 +8,8 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +25,7 @@ import me.itzg.helpers.http.PathOrUriConverter;
 import me.itzg.helpers.http.SharedFetch;
 import me.itzg.helpers.http.SharedFetchArgs;
 import me.itzg.helpers.json.ObjectMappers;
+import me.itzg.helpers.modrinth.ExcludeIncludesContent.ExcludeIncludes;
 import org.jetbrains.annotations.VisibleForTesting;
 import picocli.CommandLine;
 import picocli.CommandLine.ArgGroup;
@@ -167,16 +171,16 @@ public class InstallModrinthModpackCommand implements Callable<Integer> {
                 .onErrorMap(throwable -> throwable instanceof NoApplicableVersionsException || throwable instanceof NoFilesAvailableException,
                     throwable -> new InvalidParameterException(throwable.getMessage(), throwable)
                 )
-                .flatMap(fetchedPack ->
-                    installerFactory.create(
+                .flatMap(fetchedPack -> {
+                    final ExcludeIncludesContent excludeIncludes = loadExcludeIncludes(sharedFetch);
+                    return installerFactory.create(
                             apiClient,
                             fetchedPack.getMrPackFile(),
-                            createFileInclusionCalculator(
-                                fetchedPack.getProjectSlug(),
-                                sharedFetch
+                            new FileInclusionCalculator(
+                                fetchedPack.getProjectSlug(), excludeFiles, forceIncludeFiles, excludeIncludes
                             )
                         )
-                        .setOverridesExclusions(normalizeOptionList(overridesExclusions))
+                        .setOverridesExclusions(resolveOverridesExclusions(fetchedPack.getProjectSlug(), excludeIncludes))
                         .setMaxConcurrentDownloads(maxConcurrentDownloads)
                         .processModpack(sharedFetch)
                         .flatMap(installation -> {
@@ -193,8 +197,8 @@ public class InstallModrinthModpackCommand implements Callable<Integer> {
                                 .projectSlug(fetchedPack.getProjectSlug())
                                 .versionId(fetchedPack.getVersionId())
                                 .dependencies(installation.index.getDependencies())
-                                .build())
-                )
+                                .build());
+                })
                 .block();
         }
 
@@ -206,31 +210,34 @@ public class InstallModrinthModpackCommand implements Callable<Integer> {
         return ExitCode.OK;
     }
 
-    private FileInclusionCalculator createFileInclusionCalculator(
-        String projectSlug,
-        SharedFetch sharedFetch
-    ) {
-
-        final ExcludeIncludesContent excludeIncludesContent;
+    private ExcludeIncludesContent loadExcludeIncludes(SharedFetch sharedFetch) {
         if (defaultExcludeIncludes == null) {
-            excludeIncludesContent = null;
+            return null;
         }
         else if (defaultExcludeIncludes.getPath() != null) {
             try {
-                excludeIncludesContent = ObjectMappers.defaultMapper()
+                return ObjectMappers.defaultMapper()
                     .readValue(defaultExcludeIncludes.getPath().toFile(), ExcludeIncludesContent.class);
             } catch (IOException e) {
                 throw new GenericException("Failed to read exclude/include file", e);
             }
         }
         else {
-            excludeIncludesContent = sharedFetch.fetch(defaultExcludeIncludes.getUri())
+            return sharedFetch.fetch(defaultExcludeIncludes.getUri())
                 .toObject(ExcludeIncludesContent.class)
                 .acceptContentTypes(null)
                 .execute();
         }
+    }
 
-        return new FileInclusionCalculator(projectSlug, excludeFiles, forceIncludeFiles, excludeIncludesContent);
+    private List<String> resolveOverridesExclusions(String projectSlug, ExcludeIncludesContent excludeIncludes) {
+        final ExcludeIncludes specific = excludeIncludes != null && excludeIncludes.getModpacks() != null
+            ? excludeIncludes.getModpacks().get(projectSlug) : null;
+
+        return Stream.concat(
+            safeStreamFrom(overridesExclusions),
+            safeStreamFrom(specific != null ? specific.getOverridesExclusions() : null)
+        ).distinct().collect(Collectors.toList());
     }
 
     @VisibleForTesting

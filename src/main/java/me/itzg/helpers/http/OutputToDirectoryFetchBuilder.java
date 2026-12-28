@@ -71,7 +71,7 @@ public class OutputToDirectoryFetchBuilder extends FetchBuilderBase<OutputToDire
     }
 
     public Mono<Path> assemble() {
-        return useReactiveClient(client ->
+        return useReactiveClientWithRetry(client ->
             client
                 .headers(this::applyHeaders)
                 .followRedirect(true)
@@ -341,7 +341,7 @@ public class OutputToDirectoryFetchBuilder extends FetchBuilderBase<OutputToDire
                     return outputFile;
                 })
             )
-            .onErrorResume(throwable -> ReactiveFileUtils.removeFailedDownload(throwable, tempDownloadFile));
+            .onErrorResume(throwable -> removeIncompleteDownload(throwable, tempDownloadFile));
     }
 
     private String extractFilename(HttpClientResponse resp) {

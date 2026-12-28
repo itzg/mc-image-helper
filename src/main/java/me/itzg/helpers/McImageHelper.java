@@ -41,6 +41,7 @@ import me.itzg.helpers.properties.SetPropertiesCommand;
 import me.itzg.helpers.purpur.InstallPurpurCommand;
 import me.itzg.helpers.quilt.InstallQuiltCommand;
 import me.itzg.helpers.singles.Asciify;
+import me.itzg.helpers.singles.CheckMemoryCommand;
 import me.itzg.helpers.singles.HasFeatureCommand;
 import me.itzg.helpers.singles.HashCommand;
 import me.itzg.helpers.singles.NetworkInterfacesCommand;
@@ -70,6 +71,7 @@ import picocli.CommandLine.Option;
         ArchiveCommand.class,
         Asciify.class,
         AssertCommand.class,
+        CheckMemoryCommand.class,
         CompareVersionsCommand.class,
         CurseForgeFilesCommand.class,
         FindCommand.class,

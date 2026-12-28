@@ -1,18 +1,13 @@
 package me.itzg.helpers.fabric;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.head;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.verify;
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.apache.hc.core5.http.HttpHeaders.CONTENT_DISPOSITION;
 import static org.apache.hc.core5.http.HttpHeaders.CONTENT_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
@@ -107,6 +102,19 @@ class FabricMetaClientTest {
 
         assertThat(tempDir.resolve(LAUNCHER_FILENAME)).doesNotExist();
         verify(2, getRequestedFor(urlEqualTo(LAUNCHER_PATH)));
+    }
+
+    @Test
+    void doesNotMultiplyPrematureCloseRetries(WireMockRuntimeInfo wm) {
+        stubLauncherHead();
+        stubFor(get(urlEqualTo(LAUNCHER_PATH))
+            .willReturn(aResponse().withFault(Fault.MALFORMED_RESPONSE_CHUNK)));
+
+        assertThatThrownBy(() -> download(wm))
+            .hasRootCauseInstanceOf(reactor.netty.http.client.PrematureCloseException.class);
+        assertThat(tempDir.resolve(LAUNCHER_FILENAME)).doesNotExist();
+        assertThat(tempDir.resolve(LAUNCHER_FILENAME + ".download")).doesNotExist();
+        verify(4, getRequestedFor(urlEqualTo(LAUNCHER_PATH)));
     }
 
     private Path download(WireMockRuntimeInfo wm) {

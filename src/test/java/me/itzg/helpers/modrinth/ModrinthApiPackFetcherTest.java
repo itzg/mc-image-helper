@@ -1,8 +1,12 @@
 package me.itzg.helpers.modrinth;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static me.itzg.helpers.modrinth.ModrinthTestHelpers.createModrinthProjectVersion;
 import static me.itzg.helpers.modrinth.ModrinthTestHelpers.stubModrinthModpackApi;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -11,7 +15,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import me.itzg.helpers.errors.InvalidParameterException;
 import me.itzg.helpers.http.SharedFetchArgs;
+import me.itzg.helpers.modrinth.model.Project;
+import me.itzg.helpers.modrinth.model.ProjectType;
 import me.itzg.helpers.modrinth.model.Version;
 import me.itzg.helpers.modrinth.model.VersionType;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -166,5 +173,35 @@ public class ModrinthApiPackFetcherTest {
 
         assertThat(fetchedPack.getProjectSlug()).isEqualTo(projectName);
         assertThat(fetchedPack.getVersionId()).isEqualTo(projectVersionId);
+    }
+
+    @Test
+    void testApiFetcherRejectsNonModpackProject(
+            WireMockRuntimeInfo wm, @TempDir Path tempDir
+        ) {
+        String projectName = "test_mod1";
+
+        stubFor(get("/v2/project/" + projectName)
+            .willReturn(ok()
+            .withHeader("Content-Type", "application/json")
+            .withJsonBody(ModrinthTestHelpers.mapper.valueToTree(
+                new Project()
+                    .setSlug(projectName)
+                    .setId(randString.nextAlphanumeric(8))
+                    .setTitle("Test Mod")
+                    .setProjectType(ProjectType.mod)))));
+
+        ModrinthApiClient apiClient = new ModrinthApiClient(
+            wm.getHttpBaseUrl(), "install-modrinth-modpack",
+            new SharedFetchArgs().options());
+        ProjectRef testProjectRef = new ProjectRef(projectName, null);
+
+        ModrinthApiPackFetcher fetcherUT = new ModrinthApiPackFetcher(
+            apiClient, testProjectRef, false, tempDir, "",
+            VersionTypePref.of(VersionType.release), ModpackLoader.forge.asLoader());
+
+        assertThatThrownBy(() -> fetcherUT.fetchModpack(null).block())
+            .isInstanceOf(InvalidParameterException.class)
+            .hasMessageContaining("'Test Mod' is not a modpack, but has type mod");
     }
 }
