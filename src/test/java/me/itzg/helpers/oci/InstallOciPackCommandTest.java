@@ -171,6 +171,8 @@ class InstallOciPackCommandTest {
         assertThatThrownBy(cmd::call)
             .isInstanceOf(GenericException.class)
             .hasMessageContaining("Digest mismatch");
+        // The tampered file should be cleaned up on mismatch
+        assertThat(stage.resolve("base.tar.gz")).doesNotExist();
     }
 
     @Test
@@ -187,9 +189,8 @@ class InstallOciPackCommandTest {
 
         stubManifest(repository, "v1",
             buildManifest(advertisedDigest, truth.length, null, 0));
-        // Note: no Docker-Content-Digest header. The SDK skips its own
-        // validation in that case, so this test covers our end-to-end
-        // digest check against the manifest's declared value.
+        // Note: no Docker-Content-Digest header, so the bytes can only be
+        // checked against the manifest's declared value.
         stubBlob(repository, advertisedDigest, tampered);
 
         final Path stage = tempDir.resolve("stage");
