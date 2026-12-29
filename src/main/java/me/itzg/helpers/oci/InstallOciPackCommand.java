@@ -136,6 +136,8 @@ public class InstallOciPackCommand implements Callable<Integer> {
                     try {
                         registry.fetchBlob(cref.withDigest(digest), target);
                     } catch (OrasException e) {
+                        // The SDK writes the blob before it verifies the digest
+                        Files.deleteIfExists(target);
                         throw new GenericException(
                             "Failed to download OCI layer " + digest + ": " + e.getMessage(), e);
                     }
@@ -279,11 +281,11 @@ public class InstallOciPackCommand implements Callable<Integer> {
         }
     }
 
-    // The ORAS SDK only verifies blob bytes against the Docker-Content-Digest
-    // response header, and silently skips verification when that header is
-    // absent (the OCI distribution spec marks it SHOULD, not MUST). Recompute
-    // the digest ourselves against the manifest's declared value so a
-    // misbehaving registry or stripping proxy cannot serve us tampered bytes.
+    // The ORAS SDK also verifies blob bytes against the requested digest, but
+    // older versions silently skipped that when the Docker-Content-Digest
+    // response header was absent. Keep our own check against the manifest's
+    // declared value so a misbehaving registry or stripping proxy cannot serve
+    // us tampered bytes.
     private static void verifyDownloaded(Path target, String expectedDigest) {
         if (!"sha256:".regionMatches(true, 0, expectedDigest, 0, "sha256:".length())) {
             return;
