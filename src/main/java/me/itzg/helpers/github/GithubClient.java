@@ -49,9 +49,10 @@ public class GithubClient {
      *
      * @param releaseTag the release tag to download from, or {@code null} to use the latest release
      * @param skipExisting keep an existing file with the asset's name instead of downloading it again
+     * @param skipUpToDate download again only when the asset is newer than the existing file; overrides {@code skipExisting}
      */
     public Mono<Path> downloadAsset(String org, String repo, @Nullable String releaseTag,
-            @Nullable Pattern namePattern, Path outputDirectory, boolean skipExisting) {
+            @Nullable Pattern namePattern, Path outputDirectory, boolean skipExisting, boolean skipUpToDate) {
         final URI releaseUri = releaseTag == null
             ? uriBuilder.resolve("/repos/{org}/{repo}/releases/latest", org, repo)
             : uriBuilder.resolve("/repos/{org}/{repo}/releases/tags/{tag}", org, repo, releaseTag);
@@ -84,6 +85,7 @@ public class GithubClient {
                             .withAuthorization("Bearer", token)
                             .toDirectory(outputDirectory)
                             .skipExisting(skipExisting)
+                            .skipUpToDate(skipUpToDate)
                             .assemble()
                     );
             });

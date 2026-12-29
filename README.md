@@ -354,7 +354,7 @@ Download an artifact from a successful GitHub Actions workflow
 ### github download-asset
 
 ```
-Usage: mc-image-helper github download-asset [--[no-]skip-existing] [--name-pattern=<namePattern>]
+Usage: mc-image-helper github download-asset [-z] [--skip-existing] [--name-pattern=<namePattern>]
                                              [--output-directory=<outputDirectory>] [--release-tag=<releaseTag>]
                                              [[--use-http2] [--wiretap]] org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
@@ -364,21 +364,25 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                             The release tag to download from, otherwise the latest release
-      --[no-]skip-existing   Keep an existing file with the asset's name instead of downloading it again
-                             Default: true. Use --no-skip-existing when the asset name is the same in every release
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
+                          The release tag to download from, otherwise the latest release
+      --skip-existing     Keep an existing file with the asset's name instead of downloading it again
+                          Default: true. Use --skip-existing=false when the asset name is the same in every release
+      --use-http2         Whether to use HTTP/2.
+                          Default: true
+                          Env: FETCH_USE_HTTP2
+      --wiretap           Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
+                          Default: false
+                          Env: FETCH_WIRETAP
+  -z, --skip-up-to-date   Skips a download when the destination file is already up to date.
+                          The remote server is queried with If-Modified-Since request header
+                          and checks Last-Modified response header.
+                          If enabled, then --skip-existing is ignored.
 ```
 
 ### github download-latest-asset
 
 ```
-Usage: mc-image-helper github download-asset [--[no-]skip-existing] [--name-pattern=<namePattern>]
+Usage: mc-image-helper github download-asset [-z] [--skip-existing] [--name-pattern=<namePattern>]
                                              [--output-directory=<outputDirectory>] [--release-tag=<releaseTag>]
                                              [[--use-http2] [--wiretap]] org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
@@ -388,15 +392,19 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                             The release tag to download from, otherwise the latest release
-      --[no-]skip-existing   Keep an existing file with the asset's name instead of downloading it again
-                             Default: true. Use --no-skip-existing when the asset name is the same in every release
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
+                          The release tag to download from, otherwise the latest release
+      --skip-existing     Keep an existing file with the asset's name instead of downloading it again
+                          Default: true. Use --skip-existing=false when the asset name is the same in every release
+      --use-http2         Whether to use HTTP/2.
+                          Default: true
+                          Env: FETCH_USE_HTTP2
+      --wiretap           Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
+                          Default: false
+                          Env: FETCH_WIRETAP
+  -z, --skip-up-to-date   Skips a download when the destination file is already up to date.
+                          The remote server is queried with If-Modified-Since request header
+                          and checks Last-Modified response header.
+                          If enabled, then --skip-existing is ignored.
 ```
 
 ### hangar
