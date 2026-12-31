@@ -202,8 +202,8 @@ Used for shell scripting, exits with success(0) when comparison is satisfied or 
 Usage: mc-image-helper curseforge-files [-h] [--disable-api-caching] [--api-base-url=<apiBaseUrl>] [--api-key=<apiKey>]
                                         [--api-key-file=PATH] [--default-category=<slugCategory>]
                                         [--game-version=<gameVersion>] [--mod-loader=<modLoaderType>] [-o=DIR]
-                                        [[--api-cache-ttl=OPERATION=DURATION]... [--api-cache-default-ttl=DURATION]]
-                                        [[--use-http2] [--wiretap]] [REF[,|<nl>REF...]...]
+                                        [[--api-cache-ttl=OPERATION=DURATION]... [--api-cache-default-ttl=DURATION]] []
+                                        [REF[,|<nl>REF...]...]
 Download and manage individual mod/plugin files from CurseForge
       [REF[,|<nl>REF...]...]
                             Can be
@@ -237,12 +237,6 @@ Download and manage individual mod/plugin files from CurseForge
                             One of Any, Forge, Cauldron, LiteLoader, Fabric, Quilt, NeoForge
   -o, --output-directory=DIR
 
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### find
@@ -345,7 +339,7 @@ Commands:
 ```
 Usage: mc-image-helper github download-artifact [-h] [--no-download] [--output-filename] [--overwrite] [--unzip]
                                                 --artifact-pattern=<artifactPattern> [-o=<outputDirectory>]
-                                                (--workflow=ID|FILE | --run-id=ID) [[--use-http2] [--wiretap]] org/repo
+                                                (--workflow=ID|FILE | --run-id=ID) [] org/repo
 Download an artifact from a successful GitHub Actions workflow
       org/repo
       --artifact-pattern=<artifactPattern>
@@ -358,12 +352,6 @@ Download an artifact from a successful GitHub Actions workflow
       --overwrite          Overwrite existing files when extracing zip
       --run-id=ID          Query this specific workflow run to download an artifact
       --unzip              Extract the downloaded artifact
-      --use-http2          Whether to use HTTP/2.
-                           Default: true
-                           Env: FETCH_USE_HTTP2
-      --wiretap            Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                           Default: false
-                           Env: FETCH_WIRETAP
       --workflow=ID|FILE   Query this workflow for the latest successful run to download an artifact
 ```
 
@@ -371,7 +359,7 @@ Download an artifact from a successful GitHub Actions workflow
 
 ```
 Usage: mc-image-helper github download-asset [--name-pattern=<namePattern>] [--output-directory=<outputDirectory>]
-                                             [--release-tag=<releaseTag>] [[--use-http2] [--wiretap]] org/repo
+                                             [--release-tag=<releaseTag>] [] org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
       org/repo
       --name-pattern=<namePattern>
@@ -379,20 +367,14 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                    The release tag to download from, otherwise the latest release
-      --use-http2   Whether to use HTTP/2.
-                    Default: true
-                    Env: FETCH_USE_HTTP2
-      --wiretap     Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                    Default: false
-                    Env: FETCH_WIRETAP
+                 The release tag to download from, otherwise the latest release
 ```
 
 ### github download-latest-asset
 
 ```
 Usage: mc-image-helper github download-asset [--name-pattern=<namePattern>] [--output-directory=<outputDirectory>]
-                                             [--release-tag=<releaseTag>] [[--use-http2] [--wiretap]] org/repo
+                                             [--release-tag=<releaseTag>] [] org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
       org/repo
       --name-pattern=<namePattern>
@@ -400,13 +382,7 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                    The release tag to download from, otherwise the latest release
-      --use-http2   Whether to use HTTP/2.
-                    Default: true
-                    Env: FETCH_USE_HTTP2
-      --wiretap     Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                    Default: false
-                    Env: FETCH_WIRETAP
+                 The release tag to download from, otherwise the latest release
 ```
 
 ### hangar
@@ -414,8 +390,7 @@ From the latest or a given release, downloads the first matching asset, and outp
 ```
 Usage: mc-image-helper hangar [--skip-existing] [--skip-up-to-date] [--api-base-url=<baseUrl>] [--channel=<channel>]
                               [--game-version=<gameVersion>] [--output-directory=DIR] [--platform=<platform>]
-                              [--projects=slug|id[?][:version][,|<nl>slug|id[?][:version]...]]... [[--use-http2]
-                              [--wiretap]]
+                              [--projects=slug|id[?][:version][,|<nl>slug|id[?][:version]...]]... []
 Automates downloading of plugins from Hangar
       --api-base-url=<baseUrl>
                             Default: https://hangar.papermc.io
@@ -436,12 +411,6 @@ Automates downloading of plugins from Hangar
                             Embedded comments are allowed.
       --skip-existing
       --skip-up-to-date
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### has-feature
@@ -475,7 +444,7 @@ Extracts a field from an INI file
 Usage: mc-image-helper install-cleanroom [-h] [--force-reinstall] [--output-directory=DIR] [--results-file=FILE]
                                          [[--installer-version=<installerVersion>] |
                                          [--loader-version=<loaderVersion>]] [[--cleanroom-maven-url=URL] |
-                                         --from-local-file=FILE | --from-url=URL] [[--use-http2] [--wiretap]]
+                                         --from-local-file=FILE | --from-url=URL] []
 Downloads and installs a requested version of Cleanroom
       --cleanroom-maven-url=URL
                             URL for Cleanroom Maven repo.
@@ -497,12 +466,6 @@ Downloads and installs a requested version of Cleanroom
 
       --results-file=FILE   A key=value file suitable for scripted environment variables. Currently includes
                               SERVER: the entry point jar or script
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### install-curseforge
@@ -525,9 +488,9 @@ Usage: mc-image-helper install-curseforge [-h] [--disable-api-caching] [--force-
                                           <overridesExclusions>...]]... [[--exclude-include-file=FILE|URI]
                                           [--exclude-all-mods] [[--excludes=PROJECT_ID|SLUG[,
                                           |<nl>PROJECT_ID|SLUG...]]... [--force-includes=PROJECT_ID|SLUG[,
-                                          |<nl>PROJECT_ID|SLUG...]]...]] [[--use-http2] [--wiretap]]
-                                          [[--api-cache-ttl=OPERATION=DURATION]... [--api-cache-default-ttl=DURATION]]
-                                          [[--forge-promotions-url=URL] [--forge-maven-repo-url=URL]] [COMMAND]
+                                          |<nl>PROJECT_ID|SLUG...]]...]] [] [[--api-cache-ttl=OPERATION=DURATION]...
+                                          [--api-cache-default-ttl=DURATION]] [[--forge-promotions-url=URL]
+                                          [--forge-maven-repo-url=URL]] [COMMAND]
 Downloads, installs, and upgrades CurseForge modpacks
       --api-base-url=<apiBaseUrl>
                              Allows for overriding the CurseForge Eternal API used
@@ -609,12 +572,6 @@ Downloads, installs, and upgrades CurseForge modpacks
                              In either case, existing world data will be preserved and skipped if it already exists.
                              Valid values: WORLD_FILE, OVERRIDES
       --slug=<slug>          The short-URL identifier
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
 Commands:
   schemas  Output relevant JSON schemas
 ```
@@ -632,7 +589,7 @@ Output relevant JSON schemas
 Usage: mc-image-helper install-fabric-loader [-h] [--force-reinstall] [--fabric-meta-base-url=<fabricMetaBaseUrl>]
                                              [--output-directory=DIR] [--results-file=FILE] [--from-local-file=FILE |
                                              --from-url=URL | [[--installer-version=VERSION] [--loader-version=VERSION]
-                                             [--minecraft-version=VERSION]]] [[--use-http2] [--wiretap]]
+                                             [--minecraft-version=VERSION]]] []
 Provides a few ways to obtain a Fabric loader with simple cleanup of previous loader instances
       --fabric-meta-base-url=<fabricMetaBaseUrl>
                             Base URL for Fabric meta API. Default: https://meta.fabricmc.net
@@ -651,12 +608,6 @@ Provides a few ways to obtain a Fabric loader with simple cleanup of previous lo
 
       --results-file=FILE   A key=value file suitable for scripted environment variables. Currently includes
                               SERVER: the entry point jar or script
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### install-forge
@@ -664,8 +615,8 @@ Provides a few ways to obtain a Fabric loader with simple cleanup of previous lo
 ```
 Usage: mc-image-helper install-forge [-h] [--clean-libraries] [--force-reinstall] [--minecraft-version=VERSION]
                                      [--output-directory=DIR] [--results-file=FILE] [--forge-installer=FILE |
-                                     --forge-installer-url=URL | [--forge-version=<version>]] [[--use-http2]
-                                     [--wiretap]] [[--forge-promotions-url=URL] [--forge-maven-repo-url=URL]]
+                                     --forge-installer-url=URL | [--forge-version=<version>]] []
+                                     [[--forge-promotions-url=URL] [--forge-maven-repo-url=URL]]
 Downloads and installs a requested version of Forge
       --clean-libraries     Remove installed libraries not required by the Forge shim
       --force-reinstall
@@ -691,12 +642,6 @@ Downloads and installs a requested version of Forge
 
       --results-file=FILE   A key=value file suitable for scripted environment variables. Currently includes
                               SERVER: the entry point jar or script
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### install-modrinth-modpack
@@ -715,8 +660,8 @@ Usage: mc-image-helper install-modrinth-modpack [--force-modloader-reinstall] [-
                                                 [--ignore-missing-files=<ignoreMissingFiles>[,
                                                 |<nl><ignoreMissingFiles>...]]...
                                                 [--overrides-exclusions=<overridesExclusions>[NL or ,
-                                                <overridesExclusions>...]]... [[--use-http2] [--wiretap]]
-                                                [[--forge-promotions-url=URL] [--forge-maven-repo-url=URL]]
+                                                <overridesExclusions>...]]... [] [[--forge-promotions-url=URL]
+                                                [--forge-maven-repo-url=URL]]
 Supports installation of Modrinth modpacks along with the associated mod loader
       --api-base-url=<baseUrl>
                             Default: https://api.modrinth.com
@@ -774,15 +719,9 @@ Supports installation of Modrinth modpacks along with the associated mod loader
                             - Local path to a modpack file
       --results-file=FILE   A key=value file suitable for scripted environment variables. Currently includes
                               SERVER: the entry point jar or script
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
       --version, --version-id=<version>
                             Version ID, name, or number from the file's metadata
                             Default chooses newest file based on game version, loader, and/or default version type
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### install-neoforge
@@ -790,7 +729,7 @@ Supports installation of Modrinth modpacks along with the associated mod loader
 ```
 Usage: mc-image-helper install-neoforge [-h] [--force-reinstall] [--minecraft-version=VERSION] [--output-directory=DIR]
                                         [--results-file=FILE] [--neoforge-installer=FILE |
-                                        [--neoforge-version=<version>]] [[--use-http2] [--wiretap]]
+                                        [--neoforge-version=<version>]] []
 Downloads and installs a requested version of NeoForge
       --force-reinstall
   -h, --help
@@ -804,12 +743,6 @@ Downloads and installs a requested version of NeoForge
 
       --results-file=FILE   A key=value file suitable for scripted environment variables. Currently includes
                               SERVER: the entry point jar or script
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### install-oci-pack
@@ -852,7 +785,7 @@ Pulls an OCI artifact and writes its layer blobs to disk in apply order
 Usage: mc-image-helper install-paper [-h] [--check-updates] [--clean-libraries] [--base-url=<baseUrl>]
                                      [-o=<outputDirectory>] [--results-file=FILE] [--url=<downloadUrl> |
                                      [[--project=<project>] [--build=<build>] [--channel=<channel>]
-                                     [--version=<version>]]] [[--use-http2] | [--wiretap]]
+                                     [--version=<version>]]] []
 Installs selected PaperMC
       --base-url=<baseUrl>
       --build=<build>
@@ -866,13 +799,7 @@ Installs selected PaperMC
       --results-file=FILE    A key=value file suitable for scripted environment variables. Currently includes
                                SERVER: the entry point jar or script
       --url=<downloadUrl>    Use a custom URL location
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
       --version=<version>    May be 'latest' or specific version
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
 ```
 
 ### install-purpur
@@ -880,7 +807,7 @@ Installs selected PaperMC
 ```
 Usage: mc-image-helper install-purpur [--clean-libraries] [--base-url=<baseUrl>] [-o=<outputDirectory>]
                                       [--results-file=FILE] [[[--build=<build>] [--version=<version>]] |
-                                      --url=<downloadUrl>] [[--use-http2] | [--wiretap]]
+                                      --url=<downloadUrl>] []
 Downloads latest or selected version of Purpur
       --base-url=<baseUrl>
       --build=<build>
@@ -890,13 +817,7 @@ Downloads latest or selected version of Purpur
       --results-file=FILE    A key=value file suitable for scripted environment variables. Currently includes
                                SERVER: the entry point jar or script
       --url=<downloadUrl>    Use a custom URL location
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
       --version=<version>    May be 'latest' or specific version
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
 ```
 
 ### install-quilt
@@ -904,7 +825,7 @@ Downloads latest or selected version of Purpur
 ```
 Usage: mc-image-helper install-quilt [-h] [--force-reinstall] [--loader-version=VERSION] [--minecraft-version=VERSION]
                                      [--output-directory=DIR] [--repo-url=<repoUrl>] [--results-file=FILE]
-                                     [--installer-url=URL | --installer-version=VERSION] [[--use-http2] [--wiretap]]
+                                     [--installer-url=URL | --installer-version=VERSION] []
 Installs Quilt mod loader
       --force-reinstall
   -h, --help
@@ -919,19 +840,13 @@ Installs Quilt mod loader
       --repo-url=<repoUrl>   Default: https://maven.quiltmc.org/repository/release
       --results-file=FILE    A key=value file suitable for scripted environment variables. Currently includes
                                SERVER: the entry point jar or script
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
 ```
 
 ### install-vanilla
 
 ```
 Usage: mc-image-helper install-vanilla [-h] [--force-reinstall] [--output-directory=DIR] [--results-file=FILE]
-                                       [--version=VERSION] [[--use-http2] [--wiretap]]
+                                       [--version=VERSION] []
 Downloads and installs a requested version of vanilla Minecraft
       --force-reinstall
   -h, --help
@@ -940,13 +855,7 @@ Downloads and installs a requested version of vanilla Minecraft
       --results-file=FILE   A key=value file suitable for scripted environment variables. Currently includes
                               SERVER: the entry point jar or script
                               VERSION: the resolved Minecraft version
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
       --version=VERSION     the version of Minecraft to install; defaults to the latest release
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### interpolate
@@ -983,8 +892,8 @@ Outputs the Java release number, such as 8, 11, 17
 Usage: mc-image-helper manage-users [-fh] [--existing=<existingFileBehavior>]
                                     [--mojang-api-base-url=<mojangApiBaseUrl>] [--output-directory=<outputDirectory>]
                                     [--playerdb-api-base-url=<playerdbApiBaseUrl>] -t=<type>
-                                    [--user-api-provider=<userApiProvider>] [--version=<version>] [[--use-http2]
-                                    [--wiretap]] [INPUT[,INPUT...]...]
+                                    [--user-api-provider=<userApiProvider>] [--version=<version>] [] [INPUT[,
+                                    INPUT...]...]
       [INPUT[,INPUT...]...] One or more Mojang usernames, UUID, or ID (UUID without dashes); however, when offline,
                               only UUID/IDs can be provided.
                             When input is a file, only one local file path or URL can be provided
@@ -1000,15 +909,9 @@ Usage: mc-image-helper manage-users [-fh] [--existing=<existingFileBehavior>]
       --playerdb-api-base-url=<playerdbApiBaseUrl>
 
   -t, --type=<type>         Allowed: JAVA_WHITELIST, JAVA_OPS
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
       --user-api-provider=<userApiProvider>
                             Allowed: mojang, playerdb
       --version=<version>   Minecraft game version. If not provided, assumes JSON format
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### manifest-files
@@ -1029,8 +932,7 @@ Prints the file entries stored in a manifest, one per line
 ```
 Usage: mc-image-helper maven-download [-h] [--print-filename] [--skip-existing] [--skip-up-to-date] -a=<artifact>
                                       [--classifier=<classifier>] -g=<group> [--output-directory=<outputDirectory>]
-                                      [--packaging=<packaging>] [-r=<mavenRepo>] [-v=<version>] [[--use-http2]
-                                      [--wiretap]]
+                                      [--packaging=<packaging>] [-r=<mavenRepo>] [-v=<version>] []
 Downloads a maven artifact from a Maven repository
   -a, -m, --module, --artifact=<artifact>
 
@@ -1047,14 +949,8 @@ Downloads a maven artifact from a Maven repository
 
       --skip-existing
       --skip-up-to-date
-      --use-http2           Whether to use HTTP/2.
-                            Default: true
-                            Env: FETCH_USE_HTTP2
   -v, --version=<version>   A specific version, 'release', or 'latest'
                             Default: release
-      --wiretap             Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                            Default: false
-                            Env: FETCH_WIRETAP
 ```
 
 ### mcopy
@@ -1062,7 +958,7 @@ Downloads a maven artifact from a Maven repository
 ```
 Usage: mc-image-helper mcopy [-hz] [--file-is-listing] [--ignore-missing-sources] [--quiet-when-skipped]
                              [--skip-existing] [--glob=GLOB] [--max-concurrent-sources=<maxConccurentSources>]
-                             [--scope=<manifestId>] --to=<dest> [[--use-http2] [--wiretap]] [SRC[,|<nl>SRC...]...]
+                             [--scope=<manifestId>] --to=<dest> [] [SRC[,|<nl>SRC...]...]
 Multi-source file copy operation with with managed cleanup. Supports auto-detected sourcing from file list,
 directories, and URLs
       [SRC[,|<nl>SRC...]...] Any mix of source file, directory, or URLs delimited by commas or newlines
@@ -1092,12 +988,6 @@ directories, and URLs
                              If enabled, then --skip-up-to-date is ignored.
       --to, --output-directory=<dest>
 
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
   -z, --skip-up-to-date      Skips a download when the destination file is already up to date.
                              The remote server is queried with If-Modified-Since request header
                              and checks Last-Modified response header.
@@ -1110,8 +1000,7 @@ Usage: mc-image-helper modrinth [--ignore-failed-upgrades] [--skip-existing] [--
                                 [--allowed-version-type=<defaultVersionType>] [--api-base-url=<baseUrl>]
                                 [--download-dependencies=<downloadDependencies>] --game-version=<gameVersion>
                                 --loader=<loader> [--output-directory=DIR] [--world-directory=<worldDirectory>]
-                                [--projects=[loader:]id|slug[?][:version][,|<nl>[loader:]id|slug[?][:version]...]]...
-                                [[--use-http2] [--wiretap]]
+                                [--projects=[loader:]id|slug[?][:version][,|<nl>[loader:]id|slug[?][:version]...]]... []
 Automates downloading of modrinth resources
       --allowed-version-type=<defaultVersionType>
                           Valid values: release, beta, alpha (optional '+' suffix)
@@ -1135,6 +1024,7 @@ Automates downloading of modrinth resources
                             <project ID>|<slug>:<version ID|version number|release type>, '@'<filename with ref per
                             line (supports # comments)>
                           Append '?' to mark a project as optional (skipped with a warning if unavailable).
+                          Append '|' to indicate dependencies should not be expanded.
                           Examples: fabric-api, fabric:fabric-api, fabric:fabric-api:0.76.1+1.19.2, datapack:terralith,
                             pl3xmap?, @/path/to/modrinth-mods.txt
                           Valid release types: release, beta, alpha
@@ -1142,12 +1032,6 @@ Automates downloading of modrinth resources
                           Embedded comments are allowed.
       --skip-existing
       --skip-up-to-date
-      --use-http2         Whether to use HTTP/2.
-                          Default: true
-                          Env: FETCH_USE_HTTP2
-      --wiretap           Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                          Default: false
-                          Env: FETCH_WIRETAP
       --world-directory=<worldDirectory>
                           Used for datapacks, a path relative to the output directory or an absolute path
                           Default: world
@@ -1187,15 +1071,9 @@ Supports the file formats:
 ### resolve-minecraft-version
 
 ```
-Usage: mc-image-helper resolve-minecraft-version [[--use-http2] [--wiretap]] <inputVersion>
+Usage: mc-image-helper resolve-minecraft-version [] <inputVersion>
 Resolves and validate latest, snapshot, and specific versions
       <inputVersion>
-      --use-http2      Whether to use HTTP/2.
-                       Default: true
-                       Env: FETCH_USE_HTTP2
-      --wiretap        Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                       Default: false
-                       Env: FETCH_WIRETAP
 ```
 
 ### set-properties
@@ -1313,7 +1191,7 @@ Extracts a path from a TOML file using json-path syntax
 ```
 Usage: mc-image-helper vanillatweaks [--force-synchronize] [--base-url=<baseUrl>] [--output-directory=DIR]
                                      [--world-subdir=<worldSubdir>] [--pack-files=FILE[,|<nl>FILE...]]...
-                                     [--share-codes=CODE[,|<nl>CODE...]]... [[--use-http2] [--wiretap]]
+                                     [--share-codes=CODE[,|<nl>CODE...]]... []
 Downloads Vanilla Tweaks resource packs, data packs, or crafting tweaks given a share code or pack file
       --base-url=<baseUrl>
       --force-synchronize
@@ -1322,12 +1200,6 @@ Downloads Vanilla Tweaks resource packs, data packs, or crafting tweaks given a 
 
       --share-codes=CODE[,|<nl>CODE...]
 
-      --use-http2            Whether to use HTTP/2.
-                             Default: true
-                             Env: FETCH_USE_HTTP2
-      --wiretap              Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                             Default: false
-                             Env: FETCH_WIRETAP
       --world-subdir=<worldSubdir>
 
 ```
@@ -1338,7 +1210,7 @@ Downloads Vanilla Tweaks resource packs, data packs, or crafting tweaks given a 
 Usage: mc-image-helper version-from-modrinth-projects [--allowed-version-type=<defaultVersionType>]
                                                       [--api-base-url=<baseUrl>] [--loader=<loader>] [--projects=
                                                       [loader:]id|slug[?][:version][,|<nl>[loader:]id|slug[?][:
-                                                      version]...]...]... [[--use-http2] [--wiretap]]
+                                                      version]...]...]... []
 Finds a compatible Minecraft version across given Modrinth projects
       --allowed-version-type=<defaultVersionType>
                           Valid values: release, beta, alpha
@@ -1355,12 +1227,6 @@ Finds a compatible Minecraft version across given Modrinth projects
                             pl3xmap?, @/path/to/modrinth-mods.txt
                           Valid release types: release, beta, alpha
                           Valid loaders: fabric, forge, paper, datapack, etc.
-      --use-http2         Whether to use HTTP/2.
-                          Default: true
-                          Env: FETCH_USE_HTTP2
-      --wiretap           Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace.
-                          Default: false
-                          Env: FETCH_WIRETAP
 ```
 
 ### yaml-path

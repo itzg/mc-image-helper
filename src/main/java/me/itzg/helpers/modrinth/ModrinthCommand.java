@@ -59,6 +59,7 @@ public class ModrinthCommand implements Callable<Integer> {
             + " <loader>:<project ID>|<slug>:<version ID|version number|release type>,"
             + " '@'<filename with ref per line (supports # comments)>"
             + "%nAppend '?' to mark a project as optional (skipped with a warning if unavailable)."
+            + "%nAppend '|' to indicate dependencies should not be expanded."
             + "%nExamples: fabric-api, fabric:fabric-api, fabric:fabric-api:0.76.1+1.19.2,"
             + " datapack:terralith, pl3xmap?, @/path/to/modrinth-mods.txt"
             + "%nValid release types: release, beta, alpha"
@@ -337,7 +338,8 @@ public class ModrinthCommand implements Callable<Integer> {
                         dep.getDependencyType(), depVersion.getName(), describeDependent(project, version)
                     );
                     return Stream.concat(
-                        Stream.of(depVersion),
+                            Stream.of(depVersion),
+                            // expand unconditionally since we're already resolving transitive dependencies
                             expandDependencies(modrinthApiClient, loader, gameVersion, project, depVersion)
                         )
                         .peek(expandedVer -> log.debug("Expanded dependency={} into version={}", dep, expandedVer));
@@ -534,7 +536,7 @@ public class ModrinthCommand implements Callable<Integer> {
                 ));
         }
 
-        log.debug("Starting with project='{}' optional={}", project, projectRef.isOptional());
+        log.debug("Starting with project='{}' optional={} expandDependencies={}", project, projectRef.isOptional(), projectRef.isExpandDependencies());
 
         if (trackProjectProcessed(project.getId())) {
             final Loader effectiveLoader = projectRef.getLoader() != null
@@ -573,13 +575,14 @@ public class ModrinthCommand implements Callable<Integer> {
 
                 return Stream.concat(
                     Stream.of(version),
-                    expandDependencies(
+                    projectRef.isExpandDependencies() ? expandDependencies(
                         modrinthApiClient,
                         effectiveLoader,
                         gameVersion,
                         project,
                         version
                     )
+                        : Stream.empty()
                 )
                     .map(ModrinthApiClient::pickVersionFile)
                     .map(versionFile -> download(sharedFetch, effectiveLoader, versionFile))

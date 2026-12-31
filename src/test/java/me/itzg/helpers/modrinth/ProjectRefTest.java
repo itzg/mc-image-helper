@@ -24,6 +24,7 @@ public class ProjectRefTest {
         projectRefUT = new ProjectRef(this.expectedSlug, null);
 
         assertThat(projectRefUT.getIdOrSlug()).isEqualTo(expectedSlug);
+        assertThat(projectRefUT.isExpandDependencies()).isTrue();
     }
 
     @Test
@@ -148,8 +149,9 @@ public class ProjectRefTest {
         URI projectUri = new URI(
             "https://files.example.test/modpack/" + expectedSlug + ".mrpack");
 
-        assertThat(new ProjectRef(projectUri, null).getIdOrSlug())
-            .isEqualTo(expectedSlug);
+        projectRefUT = new ProjectRef(projectUri, null);
+        assertThat(projectRefUT.getIdOrSlug()).isEqualTo(expectedSlug);
+        assertThat(projectRefUT.isExpandDependencies()).isTrue();
     }
 
     @ParameterizedTest
@@ -170,6 +172,7 @@ public class ProjectRefTest {
         assertThat(result.getVersionId()).isEqualTo(versionId);
         assertThat(result.getVersionNumber()).isEqualTo(versionName);
         assertThat(result.getLoader()).isEqualTo(loader);
+        assertThat(result.isExpandDependencies()).isTrue();
     }
 
     public static Stream<Arguments> parseProjectRef_parameters() {
@@ -180,6 +183,26 @@ public class ProjectRefTest {
             argumentSet("with loader and version type","datapack:terralith:release", "terralith", VersionTypePref.of(VersionType.release), null, null, Loader.datapack),
             argumentSet("with version type preference","c2me-fabric:alpha+", "c2me-fabric", VersionTypePref.of(VersionType.alpha, true), null, null, null),
             argumentSet("with loader and version name","forge:terralith:2.5.5", "terralith", null, null, "2.5.5", Loader.forge)
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("parseProjectRef_markers_parameters")
+    void parseProjectRefMarkers(String input, boolean optional, boolean expandDependencies) {
+        final ProjectRef result = ProjectRef.parse(input);
+
+        assertThat(result.getIdOrSlug()).isEqualTo("terralith");
+        assertThat(result.isOptional()).isEqualTo(optional);
+        assertThat(result.isExpandDependencies()).isEqualTo(expandDependencies);
+    }
+
+    public static Stream<Arguments> parseProjectRef_markers_parameters() {
+        return Stream.of(
+            argumentSet("no markers", "terralith", false, true),
+            argumentSet("optional", "terralith?", true, true),
+            argumentSet("not expand", "terralith|", false, false),
+            argumentSet("both", "terralith?|", true, false),
+            argumentSet("both reversed", "terralith|?", true, false)
         );
     }
 }
