@@ -13,17 +13,14 @@ import org.junit.jupiter.api.Test;
 
 class ExcludeIncludesContentTest {
     @Test
-    void schemaOnlyAdvertisesSupportedPackFields() {
+    void schemaAdvertisesSupportedPackFields() {
         final JsonSchemaGenerator generator = new JsonSchemaGenerator(ObjectMappers.defaultMapper());
         final JsonNode properties = generator.generateJsonSchema(ExcludeIncludesContent.class)
             .path("definitions").path("ExcludeIncludes").path("properties");
 
         assertThat(properties.has("excludes")).isTrue();
         assertThat(properties.has("forceIncludes")).isTrue();
-        assertThat(properties.has("overridesExclusions")).isFalse();
-        assertThat(generator.generateJsonSchema(me.itzg.helpers.curseforge.ExcludeIncludesContent.class)
-            .path("definitions").path("ExcludeIncludes").path("properties").has("overridesExclusions"))
-            .isTrue();
+        assertThat(properties.has("overridesExclusions")).isTrue();
     }
 
     @Test

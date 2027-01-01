@@ -30,6 +30,40 @@ import org.junit.jupiter.api.io.TempDir;
 class OutputToDirectoryFetchBuilderTest {
 
     @Test
+    void retriesInterruptedDownload(WireMockRuntimeInfo wm, @TempDir Path tempDir) {
+        stubFor(head(urlEqualTo("/file")).willReturn(ok()
+            .withHeader("content-disposition", "attachment; filename=\"server.jar\"")));
+        stubFor(get("/file").inScenario("interrupted-file")
+            .whenScenarioStateIs("Started")
+            .willReturn(aResponse().withFault(Fault.MALFORMED_RESPONSE_CHUNK))
+            .willSetStateTo("recovered"));
+        stubFor(get("/file").inScenario("interrupted-file")
+            .whenScenarioStateIs("recovered")
+            .willReturn(ok("complete content")));
+
+        assertThat(fetch(URI.create(wm.getHttpBaseUrl() + "/file")).toDirectory(tempDir).assemble().block())
+            .hasContent("complete content");
+        assertThat(tempDir.resolve("server.jar.download")).doesNotExist();
+        verify(2, getRequestedFor(urlEqualTo("/file")));
+    }
+
+    @Test
+    void retriesInterruptedGetWhenHeadIsUnsupported(WireMockRuntimeInfo wm, @TempDir Path tempDir) {
+        stubFor(head(urlEqualTo("/file")).willReturn(forbidden()));
+        stubFor(get("/file").inScenario("interrupted-fallback")
+            .whenScenarioStateIs("Started")
+            .willReturn(aResponse().withFault(Fault.MALFORMED_RESPONSE_CHUNK))
+            .willSetStateTo("recovered"));
+        stubFor(get("/file").inScenario("interrupted-fallback")
+            .whenScenarioStateIs("recovered")
+            .willReturn(ok("complete content")));
+
+        assertThat(fetch(URI.create(wm.getHttpBaseUrl() + "/file")).toDirectory(tempDir).assemble().block())
+            .hasContent("complete content");
+        verify(2, getRequestedFor(urlEqualTo("/file")));
+    }
+
+    @Test
     void basicScenario(WireMockRuntimeInfo wm, @TempDir Path tempDir) throws IOException {
         stubFor(
             head(WireMock.urlPathEqualTo("/file"))

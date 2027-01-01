@@ -12,7 +12,7 @@ public class StringFetchBuilder extends FetchBuilderBase<StringFetchBuilder> {
     }
 
     public Mono<String> assemble() {
-        return useReactiveClient(client ->
+        return useReactiveClientWithRetry(client ->
             client
                 .headers(this::applyHeaders)
                 .followRedirect(true)

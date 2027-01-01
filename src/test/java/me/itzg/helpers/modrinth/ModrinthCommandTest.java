@@ -566,6 +566,39 @@ class ModrinthCommandTest {
     }
 
     @Test
+    void skipsDependencyExpansionWhenNotExpandMarkerIsUsed(@TempDir Path tempDir) {
+        final String projectId = "spAwnAn1";
+        final String versionId = "spaWn001";
+        final String qslProjectId = "qslD3p01";
+
+        stubProjectBulkRequestMulti("spawn-animations", projectId);
+        stubProjectVersionsRequest(projectId, "fabric", "1.21.1", versions -> {
+            addProjectVersion(versions, versionId, projectId, "release", new String[]{"fabric"},
+                files -> addFile(files, wm.getRuntimeInfo().getHttpBaseUrl() + "/cdn/" + versionId,
+                    "spawn-animations-1.0.0.jar"),
+                deps -> addDependency(deps, "required", qslProjectId, null));
+        });
+        stubAnyDownload();
+
+        final int exitCode = new CommandLine(
+            new ModrinthCommand()
+        )
+            .execute(
+                "--api-base-url", wm.getRuntimeInfo().getHttpBaseUrl(),
+                "--output-directory", tempDir.toString(),
+                "--game-version", "1.21.1",
+                "--loader", "fabric",
+                "--download-dependencies", DownloadDependencies.REQUIRED.name(),
+                "--projects", "spawn-animations|"
+            );
+
+        assertThat(exitCode).isEqualTo(ExitCode.OK);
+        assertThat(tempDir.resolve("mods/spawn-animations-1.0.0.jar")).exists();
+        verify(projectVersionsRequest(projectId));
+        verify(0, projectVersionsRequest(qslProjectId));
+    }
+
+    @Test
     void handlesDependencyChain(@TempDir Path tempDir) {
         // such as Tech Reborn ──> requires RebornCore ──> requires Fabric API
         // techreborn(3eMENr4V) -> reborncore(3NCrJdj3) -> fabric-api(P7dR8mSH)

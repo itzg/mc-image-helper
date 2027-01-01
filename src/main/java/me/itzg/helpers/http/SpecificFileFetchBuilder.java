@@ -74,7 +74,7 @@ public class SpecificFileFetchBuilder extends FetchBuilderBase<SpecificFileFetch
         final boolean useIfModifiedSince = skipUpToDate && Files.exists(file);
 
         final Path tempDownloadFile = file.resolveSibling(file.getFileName() + ".download");
-        return useReactiveClient(client ->
+        return useReactiveClientWithRetry(client ->
             client
                 .doOnRequest((httpClientRequest, connection) ->
                     statusHandler.call(FileDownloadStatus.DOWNLOADING, uri, file)
@@ -139,6 +139,7 @@ public class SpecificFileFetchBuilder extends FetchBuilderBase<SpecificFileFetch
                 .last()
                 .flatMap(ReactiveFileUtils.moveTo(file))
                 .contextWrite(context -> context.put("downloadStart", currentTimeMillis()))
+                .onErrorResume(throwable -> removeIncompleteDownload(throwable, tempDownloadFile))
         );
     }
 

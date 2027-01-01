@@ -282,25 +282,11 @@ public class CurseForgeApiClient implements AutoCloseable {
     }
 
     private URI buildFallbackUrl(CurseForgeFile cfFile) {
-        final String idStr = Integer.toString(cfFile.getId());
-
-        // In most (modern) cases a file ID like 8273779
-        // results in a URL path like /files/8273/779/cc-tweaked-1.21.1-forge-1.120.0.jar
-        final String idFolder;
-        final String idRemainder;
-        if (idStr.length() >= 7) {
-            idFolder = idStr.substring(0, 4);
-            idRemainder = idStr.substring(4);
-        }
-        else {
-            // legacy cases just divided the ID by 1000
-            idFolder = Integer.toString(cfFile.getId() / 1000);
-            idRemainder = idStr;
-        }
-
+        // CurseForge's own downloadUrl splits the file ID as id/1000 and id%1000, unpadded,
+        // e.g. 250000 -> /files/250/0, 8273779 -> /files/8273/779, 10081002 -> /files/10081/2
         return downloadFallbackUriBuilder.resolve(
             "/files/{id}/{subId}/{filename}",
-            idFolder, idRemainder, cfFile.getFileName()
+            cfFile.getId() / 1000, cfFile.getId() % 1000, cfFile.getFileName()
         );
     }
 

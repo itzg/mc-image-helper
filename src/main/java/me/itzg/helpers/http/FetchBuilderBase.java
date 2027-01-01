@@ -7,10 +7,13 @@ import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpStatusClass;
 import io.netty.handler.codec.http.HttpUtil;
+import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
@@ -32,12 +35,15 @@ import me.itzg.helpers.json.ObjectMappers;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import reactor.netty.ByteBufMono;
 import reactor.netty.Connection;
 import reactor.netty.http.client.HttpClient;
 import reactor.netty.http.client.HttpClientForm;
 import reactor.netty.http.client.HttpClientRequest;
 import reactor.netty.http.client.HttpClientResponse;
+import reactor.netty.http.client.PrematureCloseException;
+import reactor.util.retry.Retry;
 
 @Slf4j
 public class FetchBuilderBase<SELF extends FetchBuilderBase<SELF>> {
@@ -45,6 +51,7 @@ public class FetchBuilderBase<SELF extends FetchBuilderBase<SELF>> {
     final static DateTimeFormatter httpDateTimeFormatter =
         DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneId.of("GMT"));
     private static final Pattern HEADER_KEYS_TO_REDACT = Pattern.compile("authorization|api-key", Pattern.CASE_INSENSITIVE);
+    private static final Duration RETRY_MIN_BACKOFF = Duration.ofMillis(500);
 
     static protected class State {
         private final SharedFetch sharedFetch;
@@ -211,6 +218,58 @@ public class FetchBuilderBase<SELF extends FetchBuilderBase<SELF>> {
                 return user.use(sharedFetch.getReactiveClient());
             }
         }
+    }
+
+    /**
+     * Rebuilds the client request on each retry.
+     */
+    protected <T> Mono<T> useReactiveClientWithRetry(ReactiveClientUser<Mono<T>> user) {
+        return retryTransportFailures(Mono.defer(() -> useReactiveClient(user)));
+    }
+
+    /**
+     * Identifies failures already retried by GET and HEAD fetches, so callers can avoid nested retries.
+     */
+    public static boolean isRetryableTransportFailure(Throwable failure) {
+        return failure instanceof PrematureCloseException;
+    }
+
+    /**
+     * Retries classified transport failures for an idempotent request, propagating the last failure
+     * when retries are exhausted. For downloads, clean up inside the deferred attempt so cleanup
+     * completes before the next retry:
+     * <pre>{@code
+     * useReactiveClientWithRetry(client ->
+     *     createDownload(client)
+     *         .onErrorResume(failure -> removeIncompleteDownload(failure, tempFile))
+     * );
+     * }</pre>
+     * The download must close its file writer before emitting an error.
+     */
+    protected <T> Mono<T> retryTransportFailures(Mono<T> request) {
+        return request.retryWhen(
+            Retry.backoff(3, RETRY_MIN_BACKOFF)
+                .filter(FetchBuilderBase::isRetryableTransportFailure)
+                .doBeforeRetry(signal -> log.warn("HTTP transport failed with {}; retrying (attempt {})",
+                    signal.failure().getClass().getSimpleName(), signal.totalRetries() + 1))
+                .onRetryExhaustedThrow((spec, signal) -> signal.failure())
+        );
+    }
+
+    /**
+     * Removes an incomplete download before propagating its failure. If deletion fails, propagates
+     * the cleanup error with the original failure suppressed, preventing a retry.
+     * @see #retryTransportFailures
+     */
+    protected <T> Mono<T> removeIncompleteDownload(Throwable failure, Path file) {
+        return Mono.fromCallable(() -> Files.deleteIfExists(file))
+            .subscribeOn(Schedulers.boundedElastic())
+            .onErrorMap(IOException.class, cleanupFailure -> {
+                final GenericException error = new GenericException("Unable to remove incomplete download " + file, cleanupFailure);
+                error.addSuppressed(failure);
+                return error;
+            })
+            .then(Mono.error(failure));
     }
 
     protected static BiConsumer<? super HttpClientRequest, ? super Connection> debugLogRequest(
