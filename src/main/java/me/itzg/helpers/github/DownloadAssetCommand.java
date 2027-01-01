@@ -36,6 +36,21 @@ public class DownloadAssetCommand implements Callable<Integer> {
     @Option(names = "--output-directory", defaultValue = ".")
     Path outputDirectory;
 
+    @Option(names = {"--skip-up-to-date", "-z"}, defaultValue = "false",
+        description = "Skips a download when the destination file is already up to date."
+            + "%nThe remote server is queried with If-Modified-Since request header"
+            + "%nand checks Last-Modified response header."
+            + "%nIf enabled, then --skip-existing is ignored."
+    )
+    boolean skipUpToDate;
+
+    // fallbackValue=true so `--skip-existing` stays true; picocli otherwise inverts flags whose default is true
+    @Option(names = "--skip-existing", defaultValue = "true", fallbackValue = "true",
+        description = "Keep an existing file with the asset's name instead of downloading it again"
+            + "%nDefault: ${DEFAULT-VALUE}. Use --skip-existing=false when the asset name is the same in every release"
+    )
+    boolean skipExisting;
+
     @ParentCommand
     GithubCommands parent;
 
@@ -58,7 +73,9 @@ public class DownloadAssetCommand implements Callable<Integer> {
         try (SharedFetch sharedFetch = Fetch.sharedFetch("github download-asset", sharedFetchArgs.options())) {
 
             final GithubClient client = new GithubClient(sharedFetch, parent.getApiBaseUrl(), parent.getToken());
-            final Path result = client.downloadAsset(organization, repo, releaseTag, namePattern, outputDirectory)
+            final Path result = client.downloadAsset(organization, repo, releaseTag, namePattern, outputDirectory,
+                    skipExisting, skipUpToDate
+                )
                 .block();
 
             if (result == null) {
