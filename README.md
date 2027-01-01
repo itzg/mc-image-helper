@@ -358,8 +358,9 @@ Download an artifact from a successful GitHub Actions workflow
 ### github download-asset
 
 ```
-Usage: mc-image-helper github download-asset [--name-pattern=<namePattern>] [--output-directory=<outputDirectory>]
-                                             [--release-tag=<releaseTag>] [] org/repo
+Usage: mc-image-helper github download-asset [-z] [--skip-existing] [--name-pattern=<namePattern>]
+                                             [--output-directory=<outputDirectory>] [--release-tag=<releaseTag>] []
+                                             org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
       org/repo
       --name-pattern=<namePattern>
@@ -367,14 +368,21 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                 The release tag to download from, otherwise the latest release
+                          The release tag to download from, otherwise the latest release
+      --skip-existing     Keep an existing file with the asset's name instead of downloading it again
+                          Default: true. Use --skip-existing=false when the asset name is the same in every release
+  -z, --skip-up-to-date   Skips a download when the destination file is already up to date.
+                          The remote server is queried with If-Modified-Since request header
+                          and checks Last-Modified response header.
+                          If enabled, then --skip-existing is ignored.
 ```
 
 ### github download-latest-asset
 
 ```
-Usage: mc-image-helper github download-asset [--name-pattern=<namePattern>] [--output-directory=<outputDirectory>]
-                                             [--release-tag=<releaseTag>] [] org/repo
+Usage: mc-image-helper github download-asset [-z] [--skip-existing] [--name-pattern=<namePattern>]
+                                             [--output-directory=<outputDirectory>] [--release-tag=<releaseTag>] []
+                                             org/repo
 From the latest or a given release, downloads the first matching asset, and outputs the downloaded filename
       org/repo
       --name-pattern=<namePattern>
@@ -382,7 +390,13 @@ From the latest or a given release, downloads the first matching asset, and outp
       --output-directory=<outputDirectory>
 
       --release-tag=<releaseTag>
-                 The release tag to download from, otherwise the latest release
+                          The release tag to download from, otherwise the latest release
+      --skip-existing     Keep an existing file with the asset's name instead of downloading it again
+                          Default: true. Use --skip-existing=false when the asset name is the same in every release
+  -z, --skip-up-to-date   Skips a download when the destination file is already up to date.
+                          The remote server is queried with If-Modified-Since request header
+                          and checks Last-Modified response header.
+                          If enabled, then --skip-existing is ignored.
 ```
 
 ### hangar
