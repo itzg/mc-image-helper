@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -261,16 +262,22 @@ public class ModrinthCommand implements Callable<Integer> {
                                 .replaceFirst("#.*", "")
                                 .trim()
                             )
-                            .filter(s -> !s.isEmpty());
+                            .filter(s -> !s.isEmpty())
+                            .flatMap(ModrinthCommand::splitWhitespace);
                     } catch (IOException e) {
                         throw new GenericException("Reading project refs from file: " + ref.substring(1), e);
                     }
                 }
                 else {
-                    return Stream.of(ref);
+                    return splitWhitespace(ref);
                 }
             })
             .collect(Collectors.toList());
+    }
+
+    private static Stream<String> splitWhitespace(String ref) {
+        return Arrays.stream(ref.split("\\s+"))
+            .filter(s -> !s.isEmpty());
     }
 
     private ModrinthManifest loadManifest() throws IOException {

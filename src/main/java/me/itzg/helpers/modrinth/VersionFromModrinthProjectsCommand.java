@@ -88,12 +88,14 @@ public class VersionFromModrinthProjectsCommand implements Callable<Integer> {
             .filter(Objects::nonNull)
             .map(String::trim)
             .filter(s -> !s.isEmpty())
+            .flatMap(s -> Arrays.stream(s.split("\\s+")))
+            .filter(s -> !s.isEmpty())
             .map(ProjectRef::parse)
             .distinct()
             .collect(Collectors.toList());
 
         if (allRefs.isEmpty()) {
-            throw new InvalidParameterException("No Modrinth projects parsed successfully, please ensure projects follow \"<loader>:<project ID>|<slug>\" and are delimited by commas");
+            throw new InvalidParameterException("No Modrinth projects parsed successfully, please ensure projects follow \"<loader>:<project ID>|<slug>\" and are delimited by commas, whitespace, or newlines");
         }
 
         final List<ProjectRef> requiredRefs = allRefs.stream()

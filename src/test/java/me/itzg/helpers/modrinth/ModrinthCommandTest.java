@@ -81,6 +81,27 @@ class ModrinthCommandTest {
     }
 
     @Test
+    void whitespaceDelimited(@TempDir Path tempDir) {
+        setupStubs();
+
+        final int exitCode = new CommandLine(
+            new ModrinthCommand()
+        )
+            .execute(
+                "--api-base-url", wm.getRuntimeInfo().getHttpBaseUrl(),
+                "--output-directory", tempDir.toString(),
+                "--game-version", "1.19.2",
+                "--loader", "fabric",
+                "--projects", "fabric-api cloth-config"
+            );
+
+        assertThat(exitCode).isEqualTo(ExitCode.OK);
+
+        assertThat(tempDir.resolve("mods/fabric-api-0.76.1+1.19.2.jar")).exists();
+        assertThat(tempDir.resolve("mods/cloth-config-8.3.103-fabric.jar")).exists();
+    }
+
+    @Test
     void newlineDelimited(@TempDir Path tempDir) {
         setupStubs();
 

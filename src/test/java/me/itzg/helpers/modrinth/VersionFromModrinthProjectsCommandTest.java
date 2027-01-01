@@ -159,6 +159,24 @@ class VersionFromModrinthProjectsCommandTest {
     }
 
     @Test
+    void testCommandFabricWhitespaceDelimited(WireMockRuntimeInfo wmInfo) throws Exception {
+        stubGetProjects("fabric-api", "nucledoom");
+
+        final String out = SystemLambda.tapSystemOut(() -> {
+            final int exitCode = new CommandLine(new VersionFromModrinthProjectsCommand())
+                .execute(
+                    "--api-base-url", wmInfo.getHttpBaseUrl(),
+                    "--projects", "fabric-api nucledoom"
+                );
+
+            assertThat(exitCode)
+                .isEqualTo(ExitCode.OK);
+        });
+
+        assertThat(out).isEqualToNormalizingNewlines("1.21.4\n");
+    }
+
+    @Test
     void testCommandHanlesEmptyProjects() throws Exception {
 
         final LatchingExecutionExceptionHandler exceptionHandler = new LatchingExecutionExceptionHandler();
@@ -172,7 +190,7 @@ class VersionFromModrinthProjectsCommandTest {
 
         assertThat(exceptionHandler.getExecutionException())
             .isInstanceOf(InvalidParameterException.class)
-            .hasMessageContaining("No Modrinth projects parsed successfully, please ensure projects follow \"<loader>:<project ID>|<slug>\" and are delimited by commas");
+            .hasMessageContaining("No Modrinth projects parsed successfully, please ensure projects follow \"<loader>:<project ID>|<slug>\" and are delimited by commas, whitespace, or newlines");
     }
 
     @Test
