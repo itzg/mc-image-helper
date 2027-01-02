@@ -32,6 +32,7 @@ import me.itzg.helpers.json.ObjectMappers;
 import me.itzg.helpers.users.model.JavaOp;
 import me.itzg.helpers.users.model.JavaUser;
 import me.itzg.helpers.users.model.UserDef;
+import me.itzg.helpers.versions.McVersioning;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
@@ -389,7 +390,8 @@ public class ManageUsersCommand implements Callable<Integer> {
     }
 
     private boolean usesTextUserList() {
-        return version != null && new ComparableVersion(version).compareTo(MIN_VERSION_USES_JSON) < 0;
+        return !McVersioning.isLatest(version) && !McVersioning.isSnapshot(version)
+            && new ComparableVersion(version).compareTo(MIN_VERSION_USES_JSON) < 0;
     }
 
     private static String getOfflineUUID(String username) {

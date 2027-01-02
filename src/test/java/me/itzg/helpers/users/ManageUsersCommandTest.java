@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import picocli.CommandLine;
 import picocli.CommandLine.ExitCode;
 
@@ -357,6 +358,25 @@ class ManageUsersCommandTest {
                         )
                 );
 
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"LATEST", "SNAPSHOT"})
+        void usesJsonForUnresolvedVersion(String version) {
+            final int exitCode = new CommandLine(
+                new ManageUsersCommand()
+            )
+                .execute(
+                    "--type", "JAVA_WHITELIST",
+                    "--output-directory", tempDir.toString(),
+                    "--version", version,
+                    USER1_UUID
+                );
+
+            assertThat(exitCode).isEqualTo(0);
+
+            assertJson(tempDir.resolve("whitelist.json"))
+                .at("/0/uuid").hasValue(USER1_UUID);
         }
 
         @Test
