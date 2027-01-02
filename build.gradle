@@ -133,7 +133,7 @@ dependencies {
 
   implementation(platform('com.fasterxml.jackson:jackson-bom:2.23.1'))
   // 1.4.+ requires Java 11 and we are stuck on 8
-  implementation(platform('ch.qos.logback:logback-parent:1.5.25'))
+  implementation(platform('ch.qos.logback:logback-parent:1.5.34'))
   // reactor-bom lags netty just a bit, so make sure it's the one preferred since we use reactor directly
   implementation enforcedPlatform('io.projectreactor:reactor-bom:2026.0.1')
   implementation platform('io.netty:netty-bom:4.2.22.Final')
@@ -198,6 +198,11 @@ dependencies {
   testImplementation 'com.github.tomakehurst:wiremock-jre8:[2.35.1,3.0.0)'
   // https://github.com/stefanbirkner/system-lambda
   testImplementation 'com.github.stefanbirkner:system-lambda:1.2.1'
+  constraints {
+    implementation 'commons-fileupload:commons-fileupload:1.6.0'
+    implementation 'org.xmlunit:xmlunit-core:2.10.0'
+    implementation 'org.scala-lang:scala-library:2.13.9'
+  }
 }
 
 compileJava {
