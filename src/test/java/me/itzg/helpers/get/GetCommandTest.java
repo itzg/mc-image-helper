@@ -83,6 +83,20 @@ class GetCommandTest {
     }
 
     @Test
+    void extractsJsonObject(WireMockRuntimeInfo wmInfo) {
+        stubFor(get("/resource")
+            .willReturn(aResponse().withHeader("Content-Type", "application/json")
+                .withBody("{\"file\":{\"type\":\"mod\",\"size\":123}}")));
+
+        final StringWriter output = new StringWriter();
+        final int status = new CommandLine(new GetCommand()).setOut(new PrintWriter(output))
+            .execute("--json-path", ".file", wmInfo.getHttpBaseUrl() + "/resource");
+
+        assertThat(status).isZero();
+        assertThat(output.toString().strip()).isEqualTo("{\"type\":\"mod\",\"size\":123}");
+    }
+
+    @Test
     void downloadsToFileWithRequestedUserAgent(WireMockRuntimeInfo wmInfo, @TempDir Path tempDir) {
         final String userAgent = "example-client (https://example.org)";
         stubFor(get("/server.jar").withHeader("User-Agent", equalTo(userAgent))
