@@ -5,6 +5,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;
@@ -79,19 +80,16 @@ public class ForgeInstallerResolver implements InstallerResolver {
             minecraftVersion, forgeVersion
         ) +".jar");
 
-        final Path result = Flux.just(
+        final List<String> versionsToTry = List.of(
                 // every few major versions Forge changes their version qualifier scheme
                 String.join("-", minecraftVersion, forgeVersion),
                 String.join("-", minecraftVersion, forgeVersion, minecraftVersion),
                 String.join("-", minecraftVersion, forgeVersion, "mc172")
-            )
+            );
+        final Path result = Flux.fromIterable(versionsToTry)
             // concatMap ensures each is tried (to be found) before the next
             .concatMap(versionToTry ->
-                    sharedFetch.fetch(Uris.populateToUri(
-                            mavenRepoUrl
-                                + "/net/minecraftforge/forge/{version}/forge-{version}-installer.jar",
-                            versionToTry, versionToTry
-                        ))
+                    sharedFetch.fetch(installerUri(versionToTry))
                         .toFile(installerJar)
                         .skipExisting(true)
                         .acceptContentTypes(Collections.singletonList("application/java-archive"))
@@ -103,13 +101,25 @@ public class ForgeInstallerResolver implements InstallerResolver {
             .blockFirst();
 
         if (result == null) {
+            final String triedUrls = versionsToTry.stream()
+                .map(versionToTry -> installerUri(versionToTry).toString())
+                .collect(Collectors.joining(", "));
             throw new GenericException(String.format(
-                "Failed to locate forge installer for Minecraft %s Forge %s", minecraftVersion, forgeVersion
+                "Failed to locate forge installer for Minecraft %s Forge %s; tried: %s",
+                minecraftVersion, forgeVersion, triedUrls
             ));
         }
         else {
             return result;
         }
+    }
+
+    private URI installerUri(String versionToTry) {
+        return Uris.populateToUri(
+            mavenRepoUrl
+                + "/net/minecraftforge/forge/{version}/forge-{version}-installer.jar",
+            versionToTry, versionToTry
+        );
     }
 
     @Override
