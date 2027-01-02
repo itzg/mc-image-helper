@@ -132,10 +132,22 @@ Converts UTF-8 on stdin to ASCII by escaping Unicode characters
 Usage: mc-image-helper assert [COMMAND]
 Provides assertion operators for verifying container setup
 Commands:
+  fileContains
   fileExists
   fileNotExists
   jsonPathEquals
   propertyEquals
+```
+
+### assert fileContains
+
+```
+Usage: mc-image-helper assert fileContains [-i] --expect=<expectedText>
+       --file=<file>
+      --expect=<expectedText>
+                      Text to find
+      --file=<file>   File to search
+  -i, --ignore-case   Ignore case when searching
 ```
 
 ### assert fileExists
