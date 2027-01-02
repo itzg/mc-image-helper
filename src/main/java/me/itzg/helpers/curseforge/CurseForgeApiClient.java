@@ -36,6 +36,7 @@ import me.itzg.helpers.http.SharedFetch.Options;
 import me.itzg.helpers.http.UriBuilder;
 import me.itzg.helpers.json.ObjectMappers;
 import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -118,6 +119,7 @@ public class CurseForgeApiClient implements AutoCloseable {
         preparedFetch.close();
     }
 
+    @NonNull
     Mono<CategoryInfo> loadCategoryInfo(Collection<String> applicableClassIdSlugs) {
         return preparedFetch
             // get only categories that are classes, like mc-mods
@@ -178,46 +180,43 @@ public class CurseForgeApiClient implements AutoCloseable {
      * @param fileMatcher An optional filename substring or slash-delimited regular expression
      * @return            First matching non-server-pack file
      */
-    public CurseForgeFile resolveModpackFile(
+    public Mono<CurseForgeFile> resolveModpackFile(
         CurseForgeMod mod,
         String fileMatcher
     ) {
         final MultiMatcher matcher = new MultiMatcher(fileMatcher);
 
         // NOTE latestFiles in mod is only one or two files, so retrieve the full list instead
-        final GetModFilesResponse resp = preparedFetch.fetch(
+        return preparedFetch.fetch(
                 uriBuilder.resolve("/v1/mods/{modId}/files", mod.getId()
                 )
             )
             .toObject(GetModFilesResponse.class)
             .assemble()
             .onErrorMap(FailedRequestException::isForbidden, this::errorMapForbidden)
-            .block();
-        if (resp == null) {
-            throw new GenericException("Unable to resolve modpack's file");
-        }
+            .switchIfEmpty(Mono.error(() -> new GenericException("Unable to resolve modpack's file")))
+            .map(resp -> {
+                final List<CurseForgeFile> files = resp.getData();
+                return files.stream()
+                    .filter(file ->
+                        // even though we're preparing a server, we need client modpack to get deterministic manifest layout
+                        !file.isServerPack() &&
+                            matcher.matches(file.getFileName())
+                    )
+                    .findFirst()
+                    .orElseThrow(() -> {
+                        final String names = files.stream()
+                            .map(CurseForgeFile::getFileName)
+                            .collect(Collectors.joining(","));
 
-        final List<CurseForgeFile> files = resp.getData();
-
-        return files.stream()
-            .filter(file ->
-                // even though we're preparing a server, we need client modpack to get deterministic manifest layout
-                !file.isServerPack() &&
-                    matcher.matches(file.getFileName())
-            )
-            .findFirst()
-            .orElseThrow(() -> {
-                final String names = files.stream()
-                    .map(CurseForgeFile::getFileName)
-                    .collect(Collectors.joining(","));
-
-                log.debug("No matching files for mod id={} name={} trying fileMatcher={}, sample of latest files={}",
-                    mod.getId(), mod.getName(),
-                    fileMatcher, mod.getLatestFiles()
-                );
-                return new GenericException(String.format("No matching files found for mod '%s' (%d) using fileMatcher '%s': %s",
-                    mod.getSlug(), mod.getId(), fileMatcher, names)
-                );
+                        log.debug("No matching files for mod id={} name={} trying fileMatcher={}, sample of latest files={}",
+                            mod.getId(), mod.getName(),
+                            fileMatcher, mod.getLatestFiles()
+                        );
+                        return new GenericException(String.format("No matching files found for mod '%s' (%d) using fileMatcher '%s': %s",
+                            mod.getSlug(), mod.getId(), fileMatcher, names)
+                        );
+                    });
             });
     }
 

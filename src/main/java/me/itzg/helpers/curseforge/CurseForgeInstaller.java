@@ -228,25 +228,35 @@ public class CurseForgeInstaller {
         }
 
         try (final CurseForgeApiClient cfApi = createApiClient(new ApiCachingDisabled())) {
-            final CategoryInfo categoryInfo = cfApi.loadCategoryInfo(List.of(CurseForgeApiClient.CATEGORY_MODPACKS)).block();
-            final CurseForgeMod pack = cfApi.searchMod(slug,
-                    categoryInfo.getClassIdForSlug(CurseForgeApiClient.CATEGORY_MODPACKS)
-                )
-                .block();
-            if (pack.getId() != installed.getModId()) {
-                throw new InvalidParameterException("The installation in " + outputDir + " does not match '" + slug + "'");
-            }
-
-            final CurseForgeFile candidate = cfApi.resolveModpackFile(pack, fileMatcher);
-            if (candidate.getId() == installed.getFileId()) {
-                return false;
-            }
-
-            final CurseForgeFile current = cfApi.getModFileInfo(pack.getId(), installed.getFileId()).block();
-            if (current == null || current.getFileDate() == null || candidate.getFileDate() == null) {
-                throw new GenericException("Could not compare publication dates with installed file " + installed.getFileId());
-            }
-            return candidate.getFileDate().isAfter(current.getFileDate());
+            return requireNonNull(
+                cfApi.loadCategoryInfo(List.of(CurseForgeApiClient.CATEGORY_MODPACKS))
+                .flatMap(categoryInfo -> cfApi.searchMod(slug,
+                    categoryInfo.getClassIdForSlug(CurseForgeApiClient.CATEGORY_MODPACKS)))
+                .flatMap(pack -> {
+                    if (pack.getId() != installed.getModId()) {
+                        return Mono.error(new InvalidParameterException("The installation in " + outputDir + " does not match '" + slug + "'"));
+                    }
+                    return cfApi.resolveModpackFile(pack, fileMatcher)
+                        .flatMap(candidate -> {
+                            if (candidate.getId() == installed.getFileId()) {
+                                return Mono.just(false);
+                            }
+                            return cfApi.getModFileInfo(pack.getId(), installed.getFileId())
+                                .switchIfEmpty(Mono.error(() -> new GenericException(
+                                    "Could not compare publication dates with installed file " + installed.getFileId())))
+                                .handle((current, sink) -> {
+                                    if (current.getFileDate() == null || candidate.getFileDate() == null) {
+                                        sink.error(new GenericException(
+                                            "Could not compare publication dates with installed file " + installed.getFileId()));
+                                        return;
+                                    }
+                                    sink.next(candidate.getFileDate().isAfter(current.getFileDate()));
+                                });
+                        });
+                })
+                .block(),
+                "Modpack update check returned no result"
+            );
         } catch (InvalidApiKeyException e) {
             ApiKeyHelper.logKeyIssues(log, apiKey);
             throw e;
@@ -388,7 +398,7 @@ public class CurseForgeInstaller {
         final CurseForgeFile modFile;
 
         if (fileId == null) {
-            modFile = context.cfApi.resolveModpackFile(mod, fileMatcher);
+            modFile = context.cfApi.resolveModpackFile(mod, fileMatcher).block();
         }
         else {
             modFile = context.cfApi.getModFileInfo(mod.getId(), fileId)

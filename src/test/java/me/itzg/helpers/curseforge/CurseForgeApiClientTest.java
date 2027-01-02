@@ -112,7 +112,7 @@ class CurseForgeApiClientTest {
             "432",
             new ApiCachingDisabled()
         )) {
-            result = client.resolveModpackFile(mod, null);
+            result = client.resolveModpackFile(mod, null).block();
         }
 
         assertThat(result.getId()).isEqualTo(2);
@@ -157,7 +157,7 @@ class CurseForgeApiClientTest {
             "432",
             new ApiCachingDisabled()
         )) {
-            result = client.resolveModpackFile(mod, "/-1\\.5\\.zip$/");
+            result = client.resolveModpackFile(mod, "/-1\\.5\\.zip$/").block();
         }
 
         assertThat(result.getId()).isEqualTo(3);
