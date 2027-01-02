@@ -150,7 +150,7 @@ dependencies {
   implementation 'com.sshtools:jini-lib:0.6.14'
   // https://github.com/mbknor/mbknor-jackson-jsonSchema
   implementation 'com.kjetland:mbknor-jackson-jsonschema_2.13:1.0.39'
-  implementation 'com.jayway.jsonpath:json-path:2.10.0'
+  implementation 'com.jayway.jsonpath:json-path:3.0.0'
   implementation 'org.apache.httpcomponents.client5:httpclient5:5.7'
   implementation ('io.projectreactor.netty:reactor-netty-http') {
     // http3/quic is not functional on Alpine due to absence of glibc/ld-linux
