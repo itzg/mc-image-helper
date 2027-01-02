@@ -984,9 +984,11 @@ Downloads a maven artifact from a Maven repository
 ### mcopy
 
 ```
-Usage: mc-image-helper mcopy [-hz] [--file-is-listing] [--ignore-missing-sources] [--quiet-when-skipped]
-                             [--skip-existing] [--glob=GLOB] [--max-concurrent-sources=<maxConccurentSources>]
-                             [--scope=<manifestId>] --to=<dest> [] [SRC[,|<nl>SRC...]...]
+Usage: mc-image-helper mcopy [-hz] [--file-is-listing] [--ignore-failed-downloads] [--ignore-missing-sources]
+                             [--quiet-when-skipped] [--skip-existing] [--glob=GLOB]
+                             [--max-concurrent-sources=<maxConccurentSources>] [--scope=<manifestId>] --to=<dest>
+                             [SRC[,|<nl>SRC...]...]
+
 Multi-source file copy operation with with managed cleanup. Supports auto-detected sourcing from file list,
 directories, and URLs
       [SRC[,|<nl>SRC...]...] Any mix of source file, directory, or URLs delimited by commas or newlines
@@ -1004,6 +1006,10 @@ directories, and URLs
                              For remote listing files, the contents must all be file URLs.
       --glob=GLOB            When a source is a directory, this filename glob will be applied to select files.
   -h, --help
+      --ignore-failed-downloads
+                             When downloading a remote source fails, such as the host being unreachable or returning a
+                               server error, log a warning and keep the previously copied files instead of failing.
+                             Only applies when a previous manifest exists.
       --ignore-missing-sources
                              Don't log or fail exit code when any or all sources are missing
       --max-concurrent-sources=<maxConccurentSources>
