@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 @ToString
 @EqualsAndHashCode
 public class ProjectRef {
+
     private static final Pattern VERSIONS = Pattern.compile("[a-zA-Z0-9]{8}");
     private static final Pattern MODPACK_PAGE_URL = Pattern.compile(
         "https://modrinth.com/modpack/(?<slug>.+?)(/version/(?<versionName>.+))?"
@@ -30,6 +31,13 @@ public class ProjectRef {
         .map(Enum::name)
         .map(String::toLowerCase)
         .collect(Collectors.toSet());
+    public static final String OPTIONAL_MARKER = "?";
+    @SuppressWarnings("RegExpEmptyAlternationBranch") // since we are using a character class, the regex below won't think it's a branch
+    public static final String NOT_EXPAND_DEPENDENCIES_MARKER = "|";
+    private static final Pattern MARKERS_PATTERN = Pattern.compile("([" + OPTIONAL_MARKER + NOT_EXPAND_DEPENDENCIES_MARKER + "]+)$");
+
+    public static final boolean DEFAULT_OPTIONAL = false;
+    public static final boolean DEFAULT_EXPAND_DEPENDENCIES = true;
 
     private final String idOrSlug;
     private final Loader loader;
@@ -50,13 +58,20 @@ public class ProjectRef {
      */
     private final boolean optional;
 
+    /**
+     * Allows for end user to indicate that dependencies should be expanded and included in the resolution of this project.
+     * Typically, users will want this to be true, which is the default, but it is possible that they may want to disable this behavior when they want
+     * to override or exclude a particular transitive project.
+     */
+    private final boolean expandDependencies;
+
     public static ProjectRef parse(String projectRef) {
         final String[] parts = projectRef.split(":", 3);
         
         // Handle cases with no colon
         if (parts.length == 1) {
-            final OptionalStrip stripped = stripOptionalMarker(parts[0]);
-            return new ProjectRef(stripped.value, null, null, stripped.optional);
+            final ProjectQualifier qualified = processMarkers(parts[0]);
+            return new ProjectRef(qualified.value, null, null, qualified.optional, qualified.expandDependencies);
         }
         
         // Check if first part is a valid loader
@@ -69,12 +84,12 @@ public class ProjectRef {
         if (parts.length == 2) {
             // Either loader:id or id:version
             if (loader != null) {
-                final OptionalStrip stripped = stripOptionalMarker(parts[1]);
-                return new ProjectRef(stripped.value, null, loader, stripped.optional);
+                final ProjectQualifier qualified = processMarkers(parts[1]);
+                return new ProjectRef(qualified.value, null, loader, qualified.optional, qualified.expandDependencies);
             } else {
                 // id:version — the ? goes on the id part
-                final OptionalStrip stripped = stripOptionalMarker(parts[0]);
-                return new ProjectRef(stripped.value, parts[1], null, stripped.optional);
+                final ProjectQualifier qualified = processMarkers(parts[0]);
+                return new ProjectRef(qualified.value, parts[1], null, qualified.optional, qualified.expandDependencies);
             }
         }
         else if (parts.length == 3) {
@@ -82,8 +97,8 @@ public class ProjectRef {
             if (loader == null) {
                 throw new InvalidParameterException("Invalid loader in project reference: " + parts[0]);
             }
-            final OptionalStrip stripped = stripOptionalMarker(parts[1]);
-            return new ProjectRef(stripped.value, parts[2], loader, stripped.optional);
+            final ProjectQualifier qualified = processMarkers(parts[1]);
+            return new ProjectRef(qualified.value, parts[2], loader, qualified.optional, qualified.expandDependencies);
         }
         
         throw new InvalidParameterException("Invalid project reference: " + projectRef);
@@ -93,21 +108,18 @@ public class ProjectRef {
      * Strips a trailing {@code ?} from a project slug or ID and returns
      * both the cleaned value and whether the marker was present.
      */
-    private static OptionalStrip stripOptionalMarker(String value) {
-        if (value.endsWith("?")) {
-            return new OptionalStrip(value.substring(0, value.length() - 1), true);
+    private static ProjectQualifier processMarkers(String value) {
+        final Matcher m = MARKERS_PATTERN.matcher(value);
+        if (m.find()) {
+            final String markers = m.group(1);
+            final boolean optional = markers.contains(OPTIONAL_MARKER);
+            final boolean expandDependencies = !markers.contains(NOT_EXPAND_DEPENDENCIES_MARKER);
+            return new ProjectQualifier(value.substring(0, value.length() - markers.length()), optional, expandDependencies);
         }
-        return new OptionalStrip(value, false);
+        return new ProjectQualifier(value, DEFAULT_OPTIONAL, DEFAULT_EXPAND_DEPENDENCIES);
     }
 
-    private static class OptionalStrip {
-        final String value;
-        final boolean optional;
-
-        OptionalStrip(String value, boolean optional) {
-            this.value = value;
-            this.optional = optional;
-        }
+    private record ProjectQualifier(String value, boolean optional, boolean expandDependencies) {
     }
 
     /**
@@ -115,25 +127,27 @@ public class ProjectRef {
      * @param version can be a {@link VersionTypePref}, ID, or name/number
      */
     public ProjectRef(String projectSlug, String version) {
-        this(projectSlug, version, null, false);
+        this(projectSlug, version, null, DEFAULT_OPTIONAL, DEFAULT_EXPAND_DEPENDENCIES);
     }
 
     /**
      * @param version  can be a {@link VersionTypePref}, ID, or name/number
      */
     public ProjectRef(String projectSlug, @Nullable String version, Loader loader) {
-        this(projectSlug, version, loader, false);
+        this(projectSlug, version, loader, DEFAULT_OPTIONAL, DEFAULT_EXPAND_DEPENDENCIES);
     }
 
     /**
-     * @param version  can be a {@link VersionTypePref}, ID, or name/number
-     * @param optional whether the project is optional (skip on failure)
+     * @param version            can be a {@link VersionTypePref}, ID, or name/number
+     * @param optional           whether the project is optional (skip on failure)
+     * @param expandDependencies indicates whether dependencies should be expanded and included in the resolution of this project
      */
-    public ProjectRef(String projectSlug, @Nullable String version, Loader loader, boolean optional) {
+    public ProjectRef(String projectSlug, @Nullable String version, Loader loader, boolean optional, boolean expandDependencies) {
         this.idOrSlug = projectSlug;
         this.loader = loader;
         this.projectUri = null;
         this.optional = optional;
+        this.expandDependencies = expandDependencies;
         this.versionType = parseVersionType(version);
         if (this.versionType == null) {
             if (isVersionId(version)) {
@@ -154,7 +168,8 @@ public class ProjectRef {
     public ProjectRef(URI projectUri, String versionId) {
         this.loader = null;
         this.projectUri = projectUri;
-        this.optional = false;
+        this.optional = DEFAULT_OPTIONAL;
+        this.expandDependencies = DEFAULT_EXPAND_DEPENDENCIES;
 
         final String filename = extractFilename(projectUri);
         this.idOrSlug = filename.endsWith(".mrpack") ?

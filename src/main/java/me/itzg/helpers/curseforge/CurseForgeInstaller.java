@@ -214,6 +214,66 @@ public class CurseForgeInstaller {
         );
     }
 
+    /**
+     * Checks if a Modpack as an update.
+     *
+     * <p> Checks if given an unpinned install, a update exists with a stricly newer publication date
+     *
+     * @param slug
+     * @param fileMatcher
+     * @return
+     */
+    public boolean hasModpackUpdate(String slug, String fileMatcher) {
+        if (slug == null || slug.isBlank()) {
+            throw new InvalidParameterException("A modpack slug is required");
+        }
+
+        final CurseForgeManifest installed = Manifests.load(outputDir, CURSEFORGE_ID, CurseForgeManifest.class);
+        if (installed == null || installed.getModId() <= 0 || installed.getFileId() <= 0) {
+            throw new InvalidParameterException("No usable CurseForge installation manifest in " + outputDir);
+        }
+
+        try (final CurseForgeApiClient cfApi = createApiClient(new ApiCachingDisabled())) {
+            return requireNonNull(
+                cfApi.loadCategoryInfo(List.of(CurseForgeApiClient.CATEGORY_MODPACKS))
+                .flatMap(categoryInfo -> cfApi.searchMod(slug,
+                    categoryInfo.getClassIdForSlug(CurseForgeApiClient.CATEGORY_MODPACKS)))
+                .flatMap(pack -> {
+                    if (pack.getId() != installed.getModId()) {
+                        return Mono.error(new InvalidParameterException("The installation in " + outputDir + " does not match '" + slug + "'"));
+                    }
+                    return cfApi.resolveModpackFile(pack, fileMatcher)
+                        .flatMap(candidate -> {
+                            if (candidate.getId() == installed.getFileId()) {
+                                return Mono.just(false);
+                            }
+                            return cfApi.getModFileInfo(pack.getId(), installed.getFileId())
+                                .switchIfEmpty(Mono.error(() -> new GenericException(
+                                    "Could not compare publication dates with installed file " + installed.getFileId())))
+                                .handle((current, sink) -> {
+                                    if (current.getFileDate() == null || candidate.getFileDate() == null) {
+                                        sink.error(new GenericException(
+                                            "Could not compare publication dates with installed file " + installed.getFileId()));
+                                        return;
+                                    }
+                                    sink.next(candidate.getFileDate().isAfter(current.getFileDate()));
+                                });
+                        });
+                })
+                .block(),
+                "Modpack update check returned no result"
+            );
+        } catch (InvalidApiKeyException e) {
+            ApiKeyHelper.logKeyIssues(log, apiKey);
+            throw e;
+        }
+    }
+
+    private CurseForgeApiClient createApiClient(ApiCaching apiCaching) {
+        return new CurseForgeApiClient(apiBaseUrl, loadApiKey(apiKey, apiKeyFile), sharedFetchOptions,
+            CurseForgeApiClient.MINECRAFT_GAME_ID, apiCaching);
+    }
+
     void install(String slug, InstallationEntryPoint entryPoint) {
         requireNonNull(outputDir, "outputDir is required");
         requireNonNull(slug);
@@ -227,13 +287,7 @@ public class CurseForgeInstaller {
             final ApiCaching apiCaching = disableApiCaching ? new ApiCachingDisabled()
                 : new ApiCachingImpl(outputDir, CACHING_NAMESPACE, cacheArgs)
                     .setCacheDurations(CurseForgeApiClient.getCacheDurations());
-            final CurseForgeApiClient cfApi = new CurseForgeApiClient(
-                apiBaseUrl,
-                loadApiKey(apiKey, apiKeyFile),
-                sharedFetchOptions,
-                CurseForgeApiClient.MINECRAFT_GAME_ID,
-                apiCaching
-            )
+            final CurseForgeApiClient cfApi = createApiClient(apiCaching)
         ) {
             final CategoryInfo categoryInfo = cfApi.loadCategoryInfo(Arrays.asList(
                     CurseForgeApiClient.CATEGORY_MODPACKS,
@@ -354,7 +408,7 @@ public class CurseForgeInstaller {
         final CurseForgeFile modFile;
 
         if (fileId == null) {
-            modFile = context.cfApi.resolveModpackFile(mod, fileMatcher);
+            modFile = context.cfApi.resolveModpackFile(mod, fileMatcher).block();
         }
         else {
             modFile = context.cfApi.getModFileInfo(mod.getId(), fileId)

@@ -59,7 +59,8 @@ public class SharedFetchArgs {
     }
 
     @Option(names = "--use-http2", defaultValue = "${env:FETCH_USE_HTTP2:-true}",
-        description = "Whether to use HTTP/2." 
+        hidden = true,
+        description = "Whether to use HTTP/2."
             + "%nDefault: ${DEFAULT-VALUE}" 
             + "%nEnv: FETCH_USE_HTTP2"
     )
@@ -90,6 +91,7 @@ public class SharedFetchArgs {
     }
 
     @Option(names = "--wiretap", defaultValue = "${env:FETCH_WIRETAP:-false}",
+        hidden = true,
         description = "Whether to enable Reactor Netty wiretap logging. Make sure to set logging level to trace."
             + "%nDefault: ${DEFAULT-VALUE}" 
             + "%nEnv: FETCH_WIRETAP"
