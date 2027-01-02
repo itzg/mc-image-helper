@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import me.itzg.helpers.env.Interpolator.Result;
 import me.itzg.helpers.errors.InvalidParameterException;
@@ -46,6 +47,69 @@ class InterpolatorTest {
         assertThat(result.getContent())
             .isEqualTo("Interpolate this: $(SOME_VALUE)");
 
+    }
+
+    @Test
+    void usesDefaultWhenVariableMissing() throws IOException {
+        when(varProvider.get("CFG_DATABASE_HOST_FILE")).thenReturn(null);
+        when(varProvider.get("CFG_DATABASE_HOST")).thenReturn(null);
+
+        final Interpolator interpolator = new Interpolator(varProvider, "CFG_");
+        final Result<String> result = interpolator.interpolate("host: ${CFG_DATABASE_HOST:-mariadb}");
+
+        assertThat(result.getContent()).isEqualTo("host: mariadb");
+        assertThat(result.getReplacementCount()).isEqualTo(1);
+        assertThat(result.getMissingVariables()).isEmpty();
+    }
+
+    @Test
+    void environmentValueOverridesDefault() throws IOException {
+        when(varProvider.get("CFG_DATABASE_HOST_FILE")).thenReturn(null);
+        when(varProvider.get("CFG_DATABASE_HOST")).thenReturn("mysql");
+
+        final Interpolator interpolator = new Interpolator(varProvider, "CFG_");
+        final Result<String> result = interpolator.interpolate("host: ${CFG_DATABASE_HOST:-mariadb}");
+
+        assertThat(result.getContent()).isEqualTo("host: mysql");
+        assertThat(result.getReplacementCount()).isEqualTo(1);
+        assertThat(result.getMissingVariables()).isEmpty();
+    }
+
+    @Test
+    void usesDefaultWhenVariableIsEmpty() throws IOException {
+        when(varProvider.get("CFG_DATABASE_HOST_FILE")).thenReturn(null);
+        when(varProvider.get("CFG_DATABASE_HOST")).thenReturn("");
+
+        final Interpolator interpolator = new Interpolator(varProvider, "CFG_");
+        final Result<String> result = interpolator.interpolate("host: ${CFG_DATABASE_HOST:-mariadb}");
+
+        assertThat(result.getContent()).isEqualTo("host: mariadb");
+        assertThat(result.getReplacementCount()).isEqualTo(1);
+        assertThat(result.getMissingVariables()).isEmpty();
+    }
+
+    @Test
+    void fileValueOverridesDefault(@TempDir Path tempDir) throws IOException {
+        final Path valueFile = tempDir.resolve("secret.txt");
+        Files.writeString(valueFile, "from-file\n");
+        when(varProvider.get("CFG_SECRET_FILE")).thenReturn(valueFile.toString());
+
+        final Interpolator interpolator = new Interpolator(varProvider, "CFG_");
+        final Result<String> result = interpolator.interpolate("value: ${CFG_SECRET:-fallback}");
+
+        assertThat(result.getContent()).isEqualTo("value: from-file");
+        assertThat(result.getReplacementCount()).isEqualTo(1);
+        assertThat(result.getMissingVariables()).isEmpty();
+    }
+
+    @Test
+    void leavesUnprefixedDefaultPlaceholderUntouched() throws IOException {
+        final Interpolator interpolator = new Interpolator(varProvider, "CFG_");
+        final Result<String> result = interpolator.interpolate("value: ${IGNORE_THIS:-fallback}");
+
+        assertThat(result.getContent()).isEqualTo("value: ${IGNORE_THIS:-fallback}");
+        assertThat(result.getReplacementCount()).isZero();
+        assertThat(result.getMissingVariables()).isEmpty();
     }
 
     @Test

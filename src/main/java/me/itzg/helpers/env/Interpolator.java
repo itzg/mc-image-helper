@@ -19,6 +19,7 @@ public class Interpolator {
 
     private final static Pattern VAR_PATTERN = Pattern.compile("\\$\\{([^}]+)}");
     private static final String FILE_SUFFIX = "_FILE";
+    private static final String DEFAULT_SEPARATOR = ":-";
 
     private final EnvironmentVariablesProvider environmentVariablesProvider;
     private final String envPrefix;
@@ -36,7 +37,14 @@ public class Interpolator {
         final List<String> missingVariables = new ArrayList<>();
 
         while (matcher.find()) {
-            final String varName = matcher.group(1);
+            final String expression = matcher.group(1);
+            final int defaultSeparatorPos = expression.indexOf(DEFAULT_SEPARATOR);
+            final String varName = defaultSeparatorPos < 0
+                ? expression
+                : expression.substring(0, defaultSeparatorPos);
+            final String defaultValue = defaultSeparatorPos < 0
+                ? null
+                : expression.substring(defaultSeparatorPos + DEFAULT_SEPARATOR.length());
 
             String value = null;
             if (varName.startsWith(envPrefix)) {
@@ -46,6 +54,9 @@ public class Interpolator {
                 }
                 else {
                     value = environmentVariablesProvider.get(varName);
+                }
+                if (defaultValue != null && (value == null || value.isEmpty())) {
+                    value = defaultValue;
                 }
                 if (value == null) {
                     missingVariables.add(varName);
